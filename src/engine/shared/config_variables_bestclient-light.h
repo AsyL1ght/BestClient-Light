@@ -96,7 +96,7 @@ MACRO_CONFIG_INT(BclPrevInpMousesensSmallSens, bcl_prev_inp_mousesens_small_sens
 MACRO_CONFIG_INT(BclToggleSmallSens, bcl_toggle_small_sens, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Use toggle mode for small sens bind")
 
 // Inputs
-MACRO_CONFIG_INT(BclInputs, bcl_inputs, 0, 0, 9, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Input prediction mode (0 = off, 1 = fast, 2 = best, 3 = saiko, 4 = delta, 5 = f, 6 = cloud, 7 = light, 8 = azure, 9 = ancient)")
+MACRO_CONFIG_INT(BclInputs, bcl_inputs, 0, 0, 10, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Input prediction mode (0 = off, 1 = fast, 2 = best, 3 = saiko, 4 = delta, 5 = f, 6 = cloud, 7 = light, 8 = azure, 9 = ancient, 10 = atom)")
 MACRO_CONFIG_INT(BclBestInputAmount, bcl_best_input_amount, 0, 0, 1000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Best input prediction amount in 0.01 ticks")
 MACRO_CONFIG_INT(BclBestInputSmoothing, bcl_best_input_smoothing, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Best input smoothing amount (0-100%)")
 MACRO_CONFIG_INT(BclBestInputLatencyComp, bcl_best_input_latency_comp, 0, 0, 50, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Best input latency compensation (0-50%)")
@@ -119,6 +119,15 @@ MACRO_CONFIG_INT(BclAzureInputOthers, bcl_azure_input_others, 0, 0, 1, CFGFLAG_C
 MACRO_CONFIG_INT(BclAncientInputAmount, bcl_ancient_input_amount, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ancient input amount in milliseconds")
 MACRO_CONFIG_INT(BclAncientInputOthers, bcl_ancient_input_others, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Apply Ancient input to other tees")
 MACRO_CONFIG_INT(BclAncientInputOthersAmount, bcl_ancient_input_others_amount, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ancient input amount for other tees in milliseconds")
+MACRO_CONFIG_INT(BclAtomInputAmount, bcl_atom_input_amount, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input base amount in milliseconds (0 = off)")
+MACRO_CONFIG_INT(BclAtomInputOthers, bcl_atom_input_others, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Apply Atom input to other tees")
+MACRO_CONFIG_INT(BclAtomInputOthersAmount, bcl_atom_input_others_amount, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input amount for other tees in milliseconds")
+MACRO_CONFIG_INT(BclAtomInputHook, bcl_atom_input_hook, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Use a separate Atom input amount for hooks")
+MACRO_CONFIG_INT(BclAtomInputHookAmount, bcl_atom_input_hook_amount, 37, 1, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input hook amount in milliseconds")
+MACRO_CONFIG_INT(BclAtomInputAdapt, bcl_atom_input_adapt, 100, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input adaptation strength (0-100%)")
+MACRO_CONFIG_INT(BclAtomInputInterp, bcl_atom_input_interp, 3, 1, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input interpolation mode (1 = linear, 2 = cubic, 3 = smooth)")
+MACRO_CONFIG_INT(BclAtomInputSafe, bcl_atom_input_safe, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input overshoot and state-change safety")
+MACRO_CONFIG_INT(BclAtomInputDebug, bcl_atom_input_debug, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show Atom input debug information")
 MACRO_CONFIG_INT(BclAutoMargin, bcl_auto_margin, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Auto margin")
 
 // MuteOthers

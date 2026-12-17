@@ -2067,6 +2067,8 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 		InputsFieldLines = g_Config.m_BclLightInputHook ? 4.0f : 3.0f;
 	else if(InputsMode == BC_INPUTS_ANCIENT)
 		InputsFieldLines = 3.0f;
+	else if(InputsMode == BC_INPUTS_ATOM)
+		InputsFieldLines = g_Config.m_BclAtomInputHook ? 9.0f : 8.0f;
 	const float InputsModeFieldsHeight = InputsFieldLines * (MarginSmall + LineSize);
 	const float InputsExpandedTargetHeight = 2.0f * (MarginSmall + LineSize) + InputsModeFieldsHeight;
 	const float InputsExpandedHeight = BC_MODULE_REVEAL(InputsEnabled, InputsExpandedTargetHeight, Client()->RenderFrameTime());
@@ -2150,25 +2152,30 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 		InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 		InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
 		{
-			static CButtonContainer s_InputsLight, s_InputsAzure, s_InputsAncient;
+			static CButtonContainer s_InputsLight, s_InputsAzure, s_InputsAncient, s_InputsAtom;
 			CUIRect ButtonsRect = Button;
 			const float Spacing = 2.0f;
-			const float InputButtonWidth = (ButtonsRect.w - Spacing * 2.0f) / 3.0f;
-			CUIRect LightButton, AzureButton, AncientButton;
+			const float InputButtonWidth = (ButtonsRect.w - Spacing * 3.0f) / 4.0f;
+			CUIRect LightButton, AzureButton, AncientButton, AtomButton;
 			ButtonsRect.VSplitLeft(InputButtonWidth, &LightButton, &ButtonsRect);
 			ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
 			ButtonsRect.VSplitLeft(InputButtonWidth, &AzureButton, &ButtonsRect);
 			ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
-			AncientButton = ButtonsRect;
+			ButtonsRect.VSplitLeft(InputButtonWidth, &AncientButton, &ButtonsRect);
+			ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
+			AtomButton = ButtonsRect;
 			LightButton.HMargin(2.0f, &LightButton);
 			AzureButton.HMargin(2.0f, &AzureButton);
 			AncientButton.HMargin(2.0f, &AncientButton);
+			AtomButton.HMargin(2.0f, &AtomButton);
 			if(DoButton_Menu(&s_InputsLight, BcLocalize("Light"), InputsMode == BC_INPUTS_LIGHT, &LightButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_L))
 				g_Config.m_BclInputs = BC_INPUTS_LIGHT;
 			if(DoButton_Menu(&s_InputsAzure, BcLocalize("Azure"), InputsMode == BC_INPUTS_AZURE, &AzureButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_NONE))
 				g_Config.m_BclInputs = BC_INPUTS_AZURE;
-			if(DoButton_Menu(&s_InputsAncient, BcLocalize("Ancient"), InputsMode == BC_INPUTS_ANCIENT, &AncientButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_R))
+			if(DoButton_Menu(&s_InputsAncient, BcLocalize("Ancient"), InputsMode == BC_INPUTS_ANCIENT, &AncientButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_NONE))
 				g_Config.m_BclInputs = BC_INPUTS_ANCIENT;
+			if(DoButton_Menu(&s_InputsAtom, BcLocalize("Atom"), InputsMode == BC_INPUTS_ATOM, &AtomButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_R))
+				g_Config.m_BclInputs = BC_INPUTS_ATOM;
 		}
 
 		if(InputsMode == BC_INPUTS_FAST)
@@ -2322,6 +2329,82 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
 			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAncientInputOthers, BcLocalize("Ancient input others"), &g_Config.m_BclAncientInputOthers, &Content, LineSize);
+		}
+		else if(InputsMode == BC_INPUTS_ATOM)
+		{
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			DoSliderWithScaledValue(&g_Config.m_BclAtomInputAmount, &g_Config.m_BclAtomInputAmount, &Button, BcLocalize("Prediction offset"), 0, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			DoSliderWithScaledValue(&g_Config.m_BclAtomInputOthersAmount, &g_Config.m_BclAtomInputOthersAmount, &Button, BcLocalize("Others offset"), 0, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputOthers, BcLocalize("Atom input others"), &g_Config.m_BclAtomInputOthers, &Content, LineSize);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			const int OldAtomHook = g_Config.m_BclAtomInputHook;
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputHook, BcLocalize("Hook amount"), &g_Config.m_BclAtomInputHook, &Content, LineSize);
+			if(!OldAtomHook && g_Config.m_BclAtomInputHook && g_Config.m_BclAtomInputHookAmount <= 0)
+				g_Config.m_BclAtomInputHookAmount = 37;
+			if(g_Config.m_BclAtomInputHook)
+			{
+				InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+				InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+				DoSliderWithScaledValue(&g_Config.m_BclAtomInputHookAmount, &g_Config.m_BclAtomInputHookAmount, &Button, BcLocalize("Hook amount"), 1, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
+			}
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputAdapt, &g_Config.m_BclAtomInputAdapt, &Button, BcLocalize("Adaptation"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Label, &InputsBlock);
+			Ui()->DoLabel(&Label, BcLocalize("Interpolation"), Label.h * CUi::ms_FontmodHeight * 0.8f, TEXTALIGN_ML);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			{
+				static CButtonContainer s_aAtomInterpolationButtons[3];
+				static const char *s_apAtomInterpolationNames[] = {"Linear", "Cubic", "Smooth"};
+				static const int s_aAtomInterpolationValues[] = {1, 2, 3};
+
+				CUIRect ButtonsRect = Button;
+				const float Spacing = 2.0f;
+				const float InterpolationButtonWidth = (ButtonsRect.w - Spacing * 2.0f) / 3.0f;
+				for(int i = 0; i < 3; ++i)
+				{
+					CUIRect InterpolationButton;
+					if(i < 2)
+					{
+						ButtonsRect.VSplitLeft(InterpolationButtonWidth, &InterpolationButton, &ButtonsRect);
+						ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
+					}
+					else
+						InterpolationButton = ButtonsRect;
+					InterpolationButton.HMargin(2.0f, &InterpolationButton);
+
+					int Corners = IGraphics::CORNER_NONE;
+					if(i == 0)
+						Corners = IGraphics::CORNER_L;
+					else if(i == 2)
+						Corners = IGraphics::CORNER_R;
+
+					if(DoButton_Menu(&s_aAtomInterpolationButtons[i], BcLocalize(s_apAtomInterpolationNames[i]), g_Config.m_BclAtomInputInterp == s_aAtomInterpolationValues[i], &InterpolationButton, BUTTONFLAG_LEFT, nullptr, Corners))
+						g_Config.m_BclAtomInputInterp = s_aAtomInterpolationValues[i];
+				}
+			}
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputSafe, BcLocalize("Safety"), &g_Config.m_BclAtomInputSafe, &Content, LineSize);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputDebug, BcLocalize("Debug"), &g_Config.m_BclAtomInputDebug, &Content, LineSize);
 		}
 
 		Ui()->ClipDisable();

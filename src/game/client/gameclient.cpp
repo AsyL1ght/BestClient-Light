@@ -158,6 +158,7 @@ void CGameClient::OnConsoleInit()
 					      &m_LightInput, // bestclient-light
 					      &m_AzureInput, // bestclient-light
 					      &m_AncientInput, // bestclient-light
+					      &m_AtomInput, // bestclient-light
 					      &m_FastPractice, // bestclient-light
 					      &m_BclAutoMargin, // bestclient-light
 					      &m_MapLayersForeground,
@@ -3000,9 +3001,14 @@ bool CGameClient::IsAncientInputMode() const
 	return m_AncientInput.IsActive();
 }
 
+bool CGameClient::IsAtomInputMode() const
+{
+	return m_AtomInput.IsActive();
+}
+
 bool CGameClient::IsSnapshotInputMode() const
 {
-	return IsCloudInputMode() || IsLightInputMode() || IsAzureInputMode() || IsAncientInputMode();
+	return IsCloudInputMode() || IsLightInputMode() || IsAzureInputMode() || IsAncientInputMode() || IsAtomInputMode();
 }
 
 void CGameClient::GetInputPrediction(float &OffsetTicks, int &SelfTicks, bool &AffectsOthers, int &OthersTicks) const
@@ -3040,6 +3046,14 @@ void CGameClient::GetInputPrediction(float &OffsetTicks, int &SelfTicks, bool &A
 		AffectsOthers = OthersTicks > 0;
 		return;
 	}
+	if(IsAtomInputMode())
+	{
+		OffsetTicks = 0.0f;
+		SelfTicks = m_AtomInput.SelfTickOffset();
+		OthersTicks = m_AtomInput.OthersTickOffset();
+		AffectsOthers = OthersTicks > 0;
+		return;
+	}
 
 	OffsetTicks = BclInputs::EffectiveOffsetTicks();
 	SelfTicks = BclInputs::PredictionTicks(OffsetTicks);
@@ -3057,6 +3071,8 @@ CNetObj_PlayerInput *CGameClient::SnapshotInputData(int Dummy)
 		return &m_AzureInput.Input(Dummy);
 	if(IsAncientInputMode())
 		return &m_AncientInput.Input(Dummy);
+	if(IsAtomInputMode())
+		return &m_AtomInput.Input(Dummy);
 	return &m_Controls.m_aFastInput[Dummy];
 }
 
@@ -3070,6 +3086,8 @@ void CGameClient::SnapshotApplyOffset(int ClientId, int &Tick, float &Intra) con
 		m_AzureInput.ApplySampleOffset(*this, ClientId, Tick, Intra);
 	else if(IsAncientInputMode())
 		m_AncientInput.ApplyOffset(*this, ClientId, Tick, Intra);
+	else if(IsAtomInputMode())
+		m_AtomInput.ApplyOffset(*this, ClientId, Tick, Intra);
 }
 
 bool CGameClient::SnapshotTryGetPredPos(int ClientId, int Tick, float Intra, vec2 &OutPos) const
@@ -3085,6 +3103,8 @@ bool CGameClient::SnapshotTryGetPredPos(int ClientId, int Tick, float Intra, vec
 	}
 	if(IsAncientInputMode())
 		return m_AncientInput.TryGetPredPos(*this, ClientId, Tick, Intra, OutPos);
+	if(IsAtomInputMode())
+		return m_AtomInput.TryGetPredPos(*this, ClientId, Tick, Intra, OutPos);
 	return false;
 }
 
@@ -4980,6 +5000,8 @@ void CGameClient::UpdateRenderedCharacters()
 					Pos = GetFreezePos(i);
 				else if(IsAncientInputMode() && FastInputOthers)
 					Pos = m_AncientInput.ApplyToRenderedPos(*this, i, Pos);
+				else if(IsAtomInputMode() && FastInputOthers)
+					Pos = GetFastInputPos(i);
 				else if(SnapshotInputMode && (FastInputOthers || LightHookLinked) && (!g_Config.m_TcAntiPingImproved || LightHookLinked))
 					Pos = GetFastInputPos(i);
 				else if(HasFastInputOthers && FastInputOthers && !g_Config.m_TcAntiPingImproved)
@@ -5192,6 +5214,8 @@ vec2 CGameClient::GetFastInputPos(int ClientId)
 		return m_AzureInput.FastInputPos(*this, ClientId);
 	if(IsAncientInputMode())
 		return m_AncientInput.FastInputPos(*this, ClientId);
+	if(IsAtomInputMode())
+		return m_AtomInput.FastInputPos(*this, ClientId);
 	if(IsCloudInputMode())
 	{
 		float PredIntraTick = Client()->PredIntraGameTick(g_Config.m_ClDummy);
@@ -5322,7 +5346,7 @@ vec2 CGameClient::GetFreezePos(int ClientId)
 		{
 			const bool Local = IsFastInputLocalClient(ClientId);
 			const bool LightHookLinked = IsLightInputMode() && m_LightInput.IsHookLinkedClient(*this, ClientId);
-			const bool OthersPos = IsAncientInputMode() ? m_AncientInput.Others() : (IsAzureInputMode() ? m_AzureInput.Others() : (m_LightInput.Others() || LightHookLinked));
+			const bool OthersPos = IsAncientInputMode() ? m_AncientInput.Others() : (IsAtomInputMode() ? m_AtomInput.Others() : (IsAzureInputMode() ? m_AzureInput.Others() : (m_LightInput.Others() || LightHookLinked)));
 			if(!Local && OthersPos)
 				return GetFastInputPos(ClientId);
 		}
@@ -6077,6 +6101,8 @@ bool CGameClient::CheckNewInput()
 		return m_AzureInput.CheckNewInput(m_Controls);
 	if(IsAncientInputMode())
 		return m_AncientInput.CheckNewInput(m_Controls);
+	if(IsAtomInputMode())
+		return m_AtomInput.CheckNewInput(m_Controls);
 	// bestclient-light
 	return m_Controls.CheckNewInput();
 }
@@ -6158,6 +6184,8 @@ const char *CGameClient::GetComponentName(const CComponent *pComp) const
 		return "AzureInput";
 	if(pComp == &m_AncientInput)
 		return "AncientInput";
+	if(pComp == &m_AtomInput)
+		return "AtomInput";
 	if(pComp == &m_FastPractice)
 		return "FastPractice";
 	if(pComp == &m_BclAutoMargin)

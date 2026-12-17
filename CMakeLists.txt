@@ -2886,6 +2886,8 @@ if(CLIENT)
     components/bestclient-light/ancient_input.h
     components/bestclient-light/aspect_ratio.cpp
     components/bestclient-light/aspect_ratio.h
+    components/bestclient-light/atom_input.cpp
+    components/bestclient-light/atom_input.h
     components/bestclient-light/automargin.cpp
     components/bestclient-light/automargin.h
     components/bestclient-light/azure_input.cpp

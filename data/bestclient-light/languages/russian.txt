@@ -1781,3 +1781,23 @@ Display marks in game
 [BestClient Light]
 Clear marks
 == Очистить метки
+
+[BestClient Light]
+Atom
+== Атом
+
+[BestClient Light]
+Atom input others
+== Атом инпут других
+
+[BestClient Light]
+Adaptation
+== Адаптация
+
+[BestClient Light]
+Safety
+== Безопасность
+
+[BestClient Light]
+Debug
+== Отладка

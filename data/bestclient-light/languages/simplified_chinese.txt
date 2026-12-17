@@ -1609,3 +1609,23 @@ Type to search settings
 [BestClient Light]
 Element
 == 元素
+
+[BestClient Light]
+Atom
+== 原子
+
+[BestClient Light]
+Atom input others
+== 原子输入其他玩家
+
+[BestClient Light]
+Adaptation
+== 自适应
+
+[BestClient Light]
+Safety
+== 安全
+
+[BestClient Light]
+Debug
+== 调试
