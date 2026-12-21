@@ -2068,7 +2068,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 	else if(InputsMode == BC_INPUTS_ANCIENT)
 		InputsFieldLines = 3.0f;
 	else if(InputsMode == BC_INPUTS_ATOM)
-		InputsFieldLines = g_Config.m_BclAtomInputHook ? 9.0f : 8.0f;
+		InputsFieldLines = g_Config.m_BclAtomInputHook ? 10.0f : 9.0f;
 	const float InputsModeFieldsHeight = InputsFieldLines * (MarginSmall + LineSize);
 	const float InputsExpandedTargetHeight = 2.0f * (MarginSmall + LineSize) + InputsModeFieldsHeight;
 	const float InputsExpandedHeight = BC_MODULE_REVEAL(InputsEnabled, InputsExpandedTargetHeight, Client()->RenderFrameTime());
