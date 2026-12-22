@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 
 CAtomInput::CAtomInput()
@@ -47,6 +48,50 @@ float CAtomInput::OthersAmountMs() const
 float CAtomInput::TickMs(const CGameClient &GameClient) const
 {
 	return 1000.0f / (float)std::max(1, GameClient.Client()->GameTickSpeed());
+}
+
+uint64_t CAtomInput::ConfigStamp() const
+{
+	uint64_t Stamp = 1469598103934665603ull;
+	auto Mix = [&Stamp](uint64_t Value) {
+		Stamp ^= Value;
+		Stamp *= 1099511628211ull;
+	};
+	Mix((uint64_t)g_Config.m_BclInputs);
+	Mix((uint64_t)g_Config.m_BclAtomInputAmount);
+	Mix((uint64_t)g_Config.m_BclAtomInputOthers);
+	Mix((uint64_t)g_Config.m_BclAtomInputOthersAmount);
+	Mix((uint64_t)g_Config.m_BclAtomInputHook);
+	Mix((uint64_t)g_Config.m_BclAtomInputHookAmount);
+	Mix((uint64_t)g_Config.m_BclAtomInputAdapt);
+	Mix((uint64_t)g_Config.m_BclAtomInputInterp);
+	Mix((uint64_t)g_Config.m_BclAtomInputSafe);
+	Mix((uint64_t)g_Config.m_ClDummy);
+	return Stamp;
+}
+
+bool CAtomInput::GetCachedAmount(const CGameClient &GameClient, int ClientId, int PredTick, float StepMs, uint64_t Stamp, float &AmountMs) const
+{
+	if(ClientId < 0 || ClientId >= MAX_CLIENTS)
+		return false;
+	if(m_aCachedTick[ClientId] != PredTick)
+		return false;
+	if(m_aCachedStamp[ClientId] != Stamp)
+		return false;
+	if(m_aCachedStepMs[ClientId] != StepMs)
+		return false;
+	AmountMs = m_aCachedAmountMs[ClientId];
+	return true;
+}
+
+void CAtomInput::StoreCachedAmount(int ClientId, int PredTick, float StepMs, uint64_t Stamp, float AmountMs) const
+{
+	if(ClientId < 0 || ClientId >= MAX_CLIENTS)
+		return;
+	m_aCachedTick[ClientId] = PredTick;
+	m_aCachedStepMs[ClientId] = StepMs;
+	m_aCachedStamp[ClientId] = Stamp;
+	m_aCachedAmountMs[ClientId] = AmountMs;
 }
 
 float CAtomInput::Adaptation() const
@@ -110,9 +155,30 @@ void CAtomInput::OnReset()
 	{
 		m_aProfile[i] = CAtomProfile();
 		m_aLastTargetMs[i] = 0.0f;
+		m_aDebugLastState[i] = -1;
+		m_aDebugLastValid[i] = false;
+		m_aDebugLastClamped[i] = false;
+	}
+	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
+		m_aCachedAmountMs[i] = 0.0f;
+		m_aCachedStepMs[i] = 0.0f;
+		m_aCachedTick[i] = -1;
+		m_aCachedStamp[i] = 0;
 	}
 	ResetActions();
 	m_LastDebugTime = 0;
+	m_DebugTicks = 0;
+	m_DebugInvalidSamples = 0;
+	m_DebugClampTicks = 0;
+	m_DebugTransitions = 0;
+	for(int i = 0; i < (int)std::size(m_DebugStateTicks); i++)
+	{
+		m_DebugStateTicks[i] = 0;
+		m_DebugStateSumMs[i] = 0.0;
+	}
+	m_DebugLastOthersCount = 0;
+	m_DebugLastOthersPreInput = 0;
 }
 
 void CAtomInput::ResetActions()
@@ -310,53 +376,66 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 
 float CAtomInput::StabilizedAmountMs(const CGameClient &GameClient, int ClientId) const
 {
-	if(!IsActive())
+	if(!IsActive() || ClientId < 0 || ClientId >= MAX_CLIENTS)
 		return 0.0f;
 
 	const bool Local = GameClient.IsFastInputLocalClient(ClientId);
+	if(!Local && !Others())
+		return 0.0f;
+
 	const int PredTick = GameClient.Client()->PredGameTick(g_Config.m_ClDummy);
 	const float StepMs = TickMs(GameClient);
 	if(StepMs <= 0.0f)
 		return 0.0f;
-	if(!Local && !Others())
-		return 0.0f;
+
+	const uint64_t Stamp = ConfigStamp();
+	float CachedMs = 0.0f;
+	if(GetCachedAmount(GameClient, ClientId, PredTick, StepMs, Stamp, CachedMs))
+		return CachedMs;
 
 	int State = STATE_OFF;
-	float TargetMs = ComputeTargetMs(GameClient, ClientId, PredTick, State);
+	const float RawTargetMs = ComputeTargetMs(GameClient, ClientId, PredTick, State);
 
 	const int HorizonTicks = Local ? SelfTickOffset() : OthersTickOffset();
-	const int MaxTick = GameClient.Client()->PredGameTick(g_Config.m_ClDummy) + HorizonTicks;
+	const int MaxTick = PredTick + HorizonTicks;
 	const float MaxAvailableMs = std::max(0, MaxTick - PredTick) * StepMs;
-	TargetMs = std::clamp(TargetMs, 0.0f, MaxAvailableMs);
+	const float TargetMs = std::clamp(RawTargetMs, 0.0f, MaxAvailableMs);
+	const bool Clamped = RawTargetMs > MaxAvailableMs + 0.001f;
 
-	if(!Local)
-		return TargetMs;
+	if(Local)
+		UpdateSafetyFade(GameClient, ClientId, PredTick);
 
-	const int Conn = LocalConn(GameClient, ClientId);
-	if(Conn < 0)
-		return 0.0f;
-
-	CAtomProfile &Profile = m_aProfile[Conn];
-	if(Profile.m_SmoothedTick < 0)
+	float ResultMs = TargetMs;
+	if(Local)
 	{
-		Profile.m_SmoothedMs = TargetMs;
-		Profile.m_SmoothedTick = PredTick;
-	}
-	else if(Profile.m_SmoothedTick != PredTick || State != Profile.m_State)
-	{
-		const float Blend = TargetMs < Profile.m_SmoothedMs ? 0.70f : 0.35f;
-		Profile.m_SmoothedMs += (TargetMs - Profile.m_SmoothedMs) * Blend;
-		Profile.m_SmoothedTick = PredTick;
-	}
-	Profile.m_State = State;
+		const int Conn = LocalConn(GameClient, ClientId);
+		if(Conn < 0)
+			return 0.0f;
 
-	const float UpperMs = std::min(SelfMaxMs(), MaxAvailableMs);
-	const float SmoothedMs = std::clamp(Profile.m_SmoothedMs, 0.0f, UpperMs);
-	Profile.m_SmoothedMs = SmoothedMs;
-	m_aLastTargetMs[Conn] = TargetMs;
+		CAtomProfile &Profile = m_aProfile[Conn];
+		if(Profile.m_SmoothedTick < 0)
+		{
+			Profile.m_SmoothedMs = TargetMs;
+			Profile.m_SmoothedTick = PredTick;
+		}
+		else if(Profile.m_SmoothedTick != PredTick)
+		{
+			const float Blend = TargetMs < Profile.m_SmoothedMs ? 0.70f : 0.35f;
+			Profile.m_SmoothedMs += (TargetMs - Profile.m_SmoothedMs) * Blend;
+			Profile.m_SmoothedTick = PredTick;
+		}
+		Profile.m_State = State;
 
-	DebugOutput(GameClient, ClientId, State, TargetMs, SmoothedMs, PredTick);
-	return SmoothedMs;
+		const float UpperMs = std::min(SelfMaxMs(), MaxAvailableMs);
+		ResultMs = std::clamp(Profile.m_SmoothedMs, 0.0f, UpperMs);
+		Profile.m_SmoothedMs = ResultMs;
+		m_aLastTargetMs[Conn] = TargetMs;
+
+		DebugOutput(GameClient, ClientId, State, RawTargetMs, TargetMs, ResultMs, PredTick, Clamped, MaxAvailableMs);
+	}
+
+	StoreCachedAmount(ClientId, PredTick, StepMs, Stamp, ResultMs);
+	return ResultMs;
 }
 
 void CAtomInput::SplitAmount(const CGameClient &GameClient, float AmountMs, int &Ticks, float &Intra) const
@@ -454,6 +533,35 @@ void CAtomInput::ApplyOffset(const CGameClient &GameClient, int ClientId, int &T
 	}
 }
 
+bool CAtomInput::StateChanged(const CGameClient &GameClient, int ClientId) const
+{
+	if(ClientId < 0 || ClientId >= MAX_CLIENTS)
+		return false;
+	const auto &Client = GameClient.m_aClients[ClientId];
+	return Client.m_Predicted.m_FreezeEnd != Client.m_RegularPredicted.m_FreezeEnd ||
+	       Client.m_Predicted.m_HookState != Client.m_RegularPredicted.m_HookState ||
+	       Client.m_Predicted.HookedPlayer() != Client.m_RegularPredicted.HookedPlayer();
+}
+
+void CAtomInput::UpdateSafetyFade(const CGameClient &GameClient, int ClientId, int PredTick) const
+{
+	const int Conn = LocalConn(GameClient, ClientId);
+	if(Conn < 0)
+		return;
+	CAtomProfile &Profile = m_aProfile[Conn];
+	if(Profile.m_SafeFadeTick == PredTick)
+		return;
+
+	const bool Changed = StateChanged(GameClient, ClientId);
+	if(Profile.m_SafeFadeTick < 0 || Profile.m_SafeFadeTick > PredTick)
+		Profile.m_SafeFade = Changed ? 0.0f : 1.0f;
+	else if(Changed)
+		Profile.m_SafeFade = std::max(0.0f, Profile.m_SafeFade - 0.5f);
+	else
+		Profile.m_SafeFade = std::min(1.0f, Profile.m_SafeFade + 0.25f);
+	Profile.m_SafeFadeTick = PredTick;
+}
+
 vec2 CAtomInput::SamplePos(const CGameClient &GameClient, int ClientId, float AmountMs, bool SafeGuard) const
 {
 	const float PredIntraTick = GameClient.Client()->PredIntraGameTick(g_Config.m_ClDummy);
@@ -480,18 +588,24 @@ vec2 CAtomInput::SamplePos(const CGameClient &GameClient, int ClientId, float Am
 	if(!SafeGuard)
 		return Pos;
 
-	const bool StateChanged =
-		Client.m_Predicted.m_FreezeEnd != Client.m_RegularPredicted.m_FreezeEnd ||
-		Client.m_Predicted.m_HookState != Client.m_RegularPredicted.m_HookState ||
-		Client.m_Predicted.HookedPlayer() != Client.m_RegularPredicted.HookedPlayer();
-	if(StateChanged)
-		return RegularPos;
+	const int Conn = LocalConn(GameClient, ClientId);
+	const float Fade = Conn >= 0 ? std::clamp(m_aProfile[Conn].m_SafeFade, 0.0f, 1.0f) : 0.0f;
+	if(Fade <= 0.001f)
+		return Pos;
 
-	const float MaxAdvance = std::max(24.0f, length(Client.m_RegularPredicted.m_Vel) * (AmountMs / 1000.0f) * 1.75f + 18.0f);
-	const vec2 Delta = Pos - RegularPos;
+	// Fade the speculative offset back to the regular predicted position
+	// instead of snapping to it on a hook/freeze transition, and relax the
+	// overshoot clamp while doing so.
+	const vec2 Anchored = mix(Pos, RegularPos, Fade);
+	const float BaseMaxAdvance = std::max(24.0f, length(Client.m_RegularPredicted.m_Vel) * (AmountMs / 1000.0f) * 1.75f + 18.0f);
+	const float RelaxedMaxAdvance = std::max(96.0f, BaseMaxAdvance * 2.0f + 48.0f);
+	const float MaxAdvance = BaseMaxAdvance + (RelaxedMaxAdvance - BaseMaxAdvance) * (1.0f - Fade);
+	const vec2 Delta = Anchored - RegularPos;
 	const float DeltaLength = length(Delta);
 	if(DeltaLength > MaxAdvance && DeltaLength > 0.0f)
 		Pos = RegularPos + Delta * (MaxAdvance / DeltaLength);
+	else
+		Pos = Anchored;
 
 	return Pos;
 }
@@ -612,16 +726,26 @@ const char *CAtomInput::StateName(int State)
 	}
 }
 
-void CAtomInput::DebugOutput(const CGameClient &GameClient, int ClientId, int State, float TargetMs, float SmoothedMs, int PredTick) const
+const char *CAtomInput::StateReason(int State)
 {
-	if(!g_Config.m_BclAtomInputDebug)
-		return;
+	switch(State)
+	{
+	case STATE_OFF: return "OFF";
+	case STATE_CRUISE: return "CRUISE";
+	case STATE_TURN: return "FLIP_VERTICAL";
+	case STATE_HOOK_SELF: return "HOOK_SELF";
+	case STATE_HOOK_LINKED: return "HOOK_LINKED";
+	case STATE_FROZEN: return "FROZEN";
+	case STATE_RECOVER: return "RECOVER";
+	default: return "UNKNOWN";
+	}
+}
 
-	const int64_t Now = time_get();
-	if(m_LastDebugTime != 0 && Now - m_LastDebugTime < time_freq())
+void CAtomInput::DebugOutput(const CGameClient &GameClient, int ClientId, int State, float RawTargetMs, float TargetMs, float SmoothedMs, int PredTick, bool Clamped, float MaxAvailableMs) const
+{
+	const int Level = std::clamp(g_Config.m_BclAtomInputDebug, 0, 2);
+	if(Level == 0)
 		return;
-	m_LastDebugTime = Now;
-
 	if(!GameClient.IsFastInputLocalClient(ClientId))
 		return;
 
@@ -634,6 +758,38 @@ void CAtomInput::DebugOutput(const CGameClient &GameClient, int ClientId, int St
 	SplitAmount(GameClient, SmoothedMs, Ticks, Intra);
 	const bool Valid = IsValidPredSample(GameClient, ClientId, PredTick + Ticks, Intra);
 
+	// Stats are updated once per local predicted tick (the caller is cached
+	// per tick), even while console output itself is throttled below.
+	const int StateIdx = (State >= 0 && State < (int)std::size(m_DebugStateTicks)) ? State : 0;
+	m_DebugTicks++;
+	m_DebugStateTicks[StateIdx]++;
+	m_DebugStateSumMs[StateIdx] += SmoothedMs;
+	if(!Valid)
+		m_DebugInvalidSamples++;
+	if(Clamped)
+		m_DebugClampTicks++;
+	if(m_aDebugLastState[Conn] >= 0 && m_aDebugLastState[Conn] != State)
+		m_DebugTransitions++;
+
+	const int PrevState = m_aDebugLastState[Conn];
+	const bool PrevValid = m_aDebugLastValid[Conn];
+	const bool PrevClamped = m_aDebugLastClamped[Conn];
+	m_aDebugLastState[Conn] = State;
+	m_aDebugLastValid[Conn] = Valid;
+	m_aDebugLastClamped[Conn] = Clamped;
+
+	if(Level >= 2 && PrevState >= 0 && (PrevState != State || PrevValid != Valid || PrevClamped != Clamped))
+	{
+		dbg_msg("atom", "event: %s(%s) -> %s(%s) target=%.1f raw=%.1f smoothed=%.1f clamp=%d valid=%d tick=%d",
+			StateName(PrevState), StateReason(PrevState), StateName(State), StateReason(State),
+			TargetMs, RawTargetMs, SmoothedMs, Clamped ? 1 : 0, Valid ? 1 : 0, PredTick);
+	}
+
+	const int64_t Now = time_get();
+	if(m_LastDebugTime != 0 && Now - m_LastDebugTime < time_freq())
+		return;
+	m_LastDebugTime = Now;
+
 	int OthersCount = 0;
 	if(Others() && GameClient.m_ReceivedPreInput)
 	{
@@ -643,9 +799,24 @@ void CAtomInput::DebugOutput(const CGameClient &GameClient, int ClientId, int St
 				OthersCount++;
 		}
 	}
+	m_DebugLastOthersCount = OthersCount;
+	m_DebugLastOthersPreInput = GameClient.m_ReceivedPreInput ? 1 : 0;
 
-	dbg_msg("atom", "self: state=%s target=%.1f smoothed=%.1f tick=%d dir=%d flip=%d hook=%d valid=%d",
-		StateName(State), TargetMs, SmoothedMs, PredTick, m_aProfile[Conn].m_LastDirection,
+	const float AvgMs = m_DebugTicks > 0 ? (float)(m_DebugStateSumMs[STATE_CRUISE] + m_DebugStateSumMs[STATE_TURN] +
+						       m_DebugStateSumMs[STATE_HOOK_SELF] + m_DebugStateSumMs[STATE_HOOK_LINKED] +
+						       m_DebugStateSumMs[STATE_FROZEN] + m_DebugStateSumMs[STATE_RECOVER]) /
+						       (float)std::max(1, m_DebugTicks) :
+					       0.0f;
+	const float InvalidPct = m_DebugTicks > 0 ? 100.0f * (float)m_DebugInvalidSamples / (float)m_DebugTicks : 0.0f;
+
+	dbg_msg("atom", "self: state=%s reason=%s target=%.1f raw=%.1f smoothed=%.1f clamp=%d horizon=%.1f fade=%.2f tick=%d dir=%d flip=%d hook=%d valid=%d",
+		StateName(State), StateReason(State), TargetMs, RawTargetMs, SmoothedMs, Clamped ? 1 : 0, MaxAvailableMs,
+		std::clamp(m_aProfile[Conn].m_SafeFade, 0.0f, 1.0f), PredTick, m_aProfile[Conn].m_LastDirection,
 		m_aProfile[Conn].m_LastFlipTick, m_aProfile[Conn].m_HookLatched ? 1 : 0, Valid ? 1 : 0);
-	dbg_msg("atom", "others: enabled=%d preinput=%d count=%d", Others() ? 1 : 0, GameClient.m_ReceivedPreInput ? 1 : 0, OthersCount);
+	dbg_msg("atom", "stats: ticks=%d invalid=%d invalid_pct=%.1f transitions=%d clamped=%d avg_smoothed=%.1f frozen_ticks=%d turn_ticks=%d hook_ticks=%d",
+		m_DebugTicks, m_DebugInvalidSamples, InvalidPct, m_DebugTransitions, m_DebugClampTicks, AvgMs,
+		m_DebugStateTicks[STATE_FROZEN], m_DebugStateTicks[STATE_TURN],
+		m_DebugStateTicks[STATE_HOOK_SELF] + m_DebugStateTicks[STATE_HOOK_LINKED]);
+	dbg_msg("atom", "others: enabled=%d preinput=%d count=%d amount=%.1f", Others() ? 1 : 0,
+		m_DebugLastOthersPreInput, m_DebugLastOthersCount, Others() ? OthersAmountMs() : 0.0f);
 }

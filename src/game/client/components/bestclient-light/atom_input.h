@@ -5,10 +5,13 @@
 #include <base/vmath.h>
 
 #include <engine/client/enums.h>
+#include <engine/shared/protocol.h>
 
 #include <generated/protocol.h>
 
 #include <game/client/component.h>
+
+#include <cstdint>
 
 class CControls;
 class CGameClient;
@@ -64,6 +67,10 @@ private:
 		int m_HookInactiveTicks = 0;
 		bool m_HookLatched = false;
 		bool m_WasFrozen = false;
+		// Safety fade: 1 = full guard, 0 = plain RegularPos. Falls fast on a
+		// predicted/regular state mismatch and recovers slowly afterwards.
+		float m_SafeFade = 1.0f;
+		int m_SafeFadeTick = -1;
 	};
 
 	float TickMs(const CGameClient &GameClient) const;
@@ -71,25 +78,51 @@ private:
 	float HookAmountMs() const;
 	float SelfMaxMs() const;
 	float OthersMaxMs() const;
+	uint64_t ConfigStamp() const;
 	int LocalConn(const CGameClient &GameClient, int ClientId) const;
 	bool IsHookClient(const CGameClient &GameClient, int ClientId) const;
 	bool IsHookLinkedClient(const CGameClient &GameClient, int ClientId) const;
 	bool IsFrozenClient(const CGameClient &GameClient, int ClientId) const;
 	float ComputeTargetMs(const CGameClient &GameClient, int ClientId, int PredTick, int &StateOut) const;
 	float StabilizedAmountMs(const CGameClient &GameClient, int ClientId) const;
+	bool GetCachedAmount(const CGameClient &GameClient, int ClientId, int PredTick, float StepMs, uint64_t Stamp, float &AmountMs) const;
+	void StoreCachedAmount(int ClientId, int PredTick, float StepMs, uint64_t Stamp, float AmountMs) const;
 	void SplitAmount(const CGameClient &GameClient, float AmountMs, int &Ticks, float &Intra) const;
 	vec2 Interpolate(const vec2 &PrevPos, const vec2 &CurPos, float Fraction) const;
 	bool IsValidPredSample(const CGameClient &GameClient, int ClientId, int Tick, float Intra, vec2 *pOutPos = nullptr) const;
 	vec2 SamplePos(const CGameClient &GameClient, int ClientId, float AmountMs, bool SafeGuard) const;
-	void DebugOutput(const CGameClient &GameClient, int ClientId, int State, float TargetMs, float SmoothedMs, int PredTick) const;
+	void UpdateSafetyFade(const CGameClient &GameClient, int ClientId, int PredTick) const;
+	bool StateChanged(const CGameClient &GameClient, int ClientId) const;
+	void DebugOutput(const CGameClient &GameClient, int ClientId, int State, float RawTargetMs, float TargetMs, float SmoothedMs, int PredTick, bool Clamped, float MaxAvailableMs) const;
 	static const char *StateName(int State);
+	static const char *StateReason(int State);
 
 	CNetObj_PlayerInput m_aInput[NUM_DUMMIES] = {};
 	mutable CAtomProfile m_aProfile[NUM_DUMMIES] = {};
 	bool m_HookAction = false;
 	bool m_FireAction = false;
 	mutable float m_aLastTargetMs[NUM_DUMMIES] = {};
+
+	// Per-client per-tick cache so the (potentially expensive) hook scan and
+	// EMA update run once per predicted tick instead of once per call site.
+	mutable float m_aCachedAmountMs[MAX_CLIENTS] = {};
+	mutable float m_aCachedStepMs[MAX_CLIENTS] = {};
+	mutable int m_aCachedTick[MAX_CLIENTS] = {};
+	mutable uint64_t m_aCachedStamp[MAX_CLIENTS] = {};
+
+	// Debug stats (updated only while bcl_atom_input_debug != 0).
+	mutable int m_DebugTicks = 0;
+	mutable int m_DebugInvalidSamples = 0;
+	mutable int m_DebugClampTicks = 0;
+	mutable int m_DebugTransitions = 0;
+	mutable int m_DebugStateTicks[8] = {};
+	mutable double m_DebugStateSumMs[8] = {};
+	mutable int m_aDebugLastState[NUM_DUMMIES] = {-1, -1};
+	mutable bool m_aDebugLastValid[NUM_DUMMIES] = {false, false};
+	mutable bool m_aDebugLastClamped[NUM_DUMMIES] = {false, false};
 	mutable int64_t m_LastDebugTime = 0;
+	mutable int m_DebugLastOthersCount = 0;
+	mutable int m_DebugLastOthersPreInput = 0;
 };
 
 #endif
