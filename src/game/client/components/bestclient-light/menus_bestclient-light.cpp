@@ -2018,6 +2018,64 @@ void CMenus::DoTickAmountSlider(int *pValue, const CUIRect *pRect, const char *p
 	*pValue = std::clamp(Value, Min, Max);
 }
 
+struct CAtomPresetValues
+{
+	int m_Amount;
+	int m_OthersAmount;
+	int m_Hook;
+	int m_HookAmount;
+	int m_Accel;
+	int m_Adapt;
+	int m_TurnDamp;
+	int m_FrozenDamp;
+	int m_Interp;
+};
+
+static const CAtomPresetValues s_aAtomPresets[] = {
+	// Cautious: smaller offset, faster damping when velocity changes.
+	{28, 28, 0, 30, 75, 100, 50, 55, 3},
+	// Balanced: tuned default profile.
+	{35, 35, 0, 29, 60, 100, 45, 50, 3},
+	// Aggressive: larger offset with the hook profile enabled.
+	{47, 47, 1, 37, 45, 100, 35, 40, 3},
+};
+
+static void BestClientLightApplyAtomPreset(int Preset)
+{
+	Preset = std::clamp(Preset, 0, (int)std::size(s_aAtomPresets) - 1);
+	const CAtomPresetValues &P = s_aAtomPresets[Preset];
+	// Presets only touch tuning values; toggles such as others, safety, HUD,
+	// preinput and debug stay as the user left them.
+	g_Config.m_BclAtomInputAmount = P.m_Amount;
+	g_Config.m_BclAtomInputOthersAmount = P.m_OthersAmount;
+	g_Config.m_BclAtomInputHook = P.m_Hook;
+	g_Config.m_BclAtomInputHookAmount = P.m_HookAmount;
+	g_Config.m_BclAtomInputAccel = P.m_Accel;
+	g_Config.m_BclAtomInputAdapt = P.m_Adapt;
+	g_Config.m_BclAtomInputTurnDamp = P.m_TurnDamp;
+	g_Config.m_BclAtomInputFrozenDamp = P.m_FrozenDamp;
+	g_Config.m_BclAtomInputInterp = P.m_Interp;
+}
+
+static int BestClientLightMatchingAtomPreset()
+{
+	for(int Preset = 0; Preset < (int)std::size(s_aAtomPresets); Preset++)
+	{
+		const CAtomPresetValues &P = s_aAtomPresets[Preset];
+		if(g_Config.m_BclAtomInputAmount == P.m_Amount &&
+			g_Config.m_BclAtomInputOthersAmount == P.m_OthersAmount &&
+			g_Config.m_BclAtomInputHook == P.m_Hook &&
+			g_Config.m_BclAtomInputHookAmount == P.m_HookAmount &&
+			g_Config.m_BclAtomInputAccel == P.m_Accel &&
+			g_Config.m_BclAtomInputAdapt == P.m_Adapt &&
+			g_Config.m_BclAtomInputTurnDamp == P.m_TurnDamp &&
+			g_Config.m_BclAtomInputFrozenDamp == P.m_FrozenDamp &&
+			g_Config.m_BclAtomInputInterp == P.m_Interp)
+			return Preset;
+	}
+	return -1;
+}
+
 void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 {
 	const float LineSize = 20.0f;
@@ -2067,7 +2125,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 	else if(InputsMode == BC_INPUTS_ANCIENT)
 		InputsFieldLines = 3.0f;
 	else if(InputsMode == BC_INPUTS_ATOM)
-		InputsFieldLines = g_Config.m_BclAtomInputHook ? 15.0f : 14.0f;
+		InputsFieldLines = g_Config.m_BclAtomInputHook ? 16.0f : 15.0f;
 	const float InputsModeFieldsHeight = InputsFieldLines * (MarginSmall + LineSize);
 	const float InputsExpandedTargetHeight = 2.0f * (MarginSmall + LineSize) + InputsModeFieldsHeight;
 	const float InputsExpandedHeight = BC_MODULE_REVEAL(InputsEnabled, InputsExpandedTargetHeight, Client()->RenderFrameTime());
@@ -2331,6 +2389,36 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 		}
 		else if(InputsMode == BC_INPUTS_ATOM)
 		{
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			{
+				static CButtonContainer s_aAtomPresetButtons[3];
+				static const char *s_apAtomPresetNames[] = {"Cautious", "Balanced", "Aggressive"};
+				const int Matching = BestClientLightMatchingAtomPreset();
+				CUIRect ButtonsRect = Button;
+				const float Spacing = 2.0f;
+				const float PresetButtonWidth = (ButtonsRect.w - Spacing * 2.0f) / 3.0f;
+				for(int i = 0; i < 3; ++i)
+				{
+					CUIRect PresetButton;
+					if(i < 2)
+					{
+						ButtonsRect.VSplitLeft(PresetButtonWidth, &PresetButton, &ButtonsRect);
+						ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
+					}
+					else
+						PresetButton = ButtonsRect;
+					PresetButton.HMargin(2.0f, &PresetButton);
+					int Corners = IGraphics::CORNER_NONE;
+					if(i == 0)
+						Corners = IGraphics::CORNER_L;
+					else if(i == 2)
+						Corners = IGraphics::CORNER_R;
+					if(DoButton_Menu(&s_aAtomPresetButtons[i], BcLocalize(s_apAtomPresetNames[i]), Matching == i, &PresetButton, BUTTONFLAG_LEFT, nullptr, Corners))
+						BestClientLightApplyAtomPreset(i);
+				}
+			}
+
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
 			DoSliderWithScaledValue(&g_Config.m_BclAtomInputAmount, &g_Config.m_BclAtomInputAmount, &Button, BcLocalize("Prediction offset"), 0, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");

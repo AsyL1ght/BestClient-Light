@@ -1681,3 +1681,15 @@ Hermite
 [BestClient Light]
 HUD overlay
 == HUD 叠加层
+
+[BestClient Light]
+Cautious
+== 谨慎
+
+[BestClient Light]
+Balanced
+== 平衡
+
+[BestClient Light]
+Aggressive
+== 激进

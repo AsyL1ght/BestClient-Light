@@ -1853,3 +1853,15 @@ Hermite
 [BestClient Light]
 HUD overlay
 == HUD-оверлей
+
+[BestClient Light]
+Cautious
+== Осторожный
+
+[BestClient Light]
+Balanced
+== Сбалансированный
+
+[BestClient Light]
+Aggressive
+== Агрессивный
