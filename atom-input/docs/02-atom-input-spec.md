@@ -164,10 +164,12 @@ return BasePos + (FastPos - RegularPos);
 
 Подробная таблица и UI — в `04-config-and-ui.md`. Кратко:
 
-> Исходная таблица v1. К 2026-12-24 добавлены `BclAtomInputAccel`,
-> `BclAtomInputTurnDamp`, `BclAtomInputFrozenDamp`, `BclAtomInputPreInput`,
-> `BclAtomInputHud`; `BclAtomInputDebug` расширен до 0..2, а `BclAtomInputInterp`
-> до 4 (Hermite по `m_aPredVel`) — см. `04`, `10`, `11`.
+> Исходная таблица v1. К 2026-12-24 добавлены `BclAtomInputDummyAmount`,
+> `BclAtomInputTurnDamp`, `BclAtomInputTurnDampX`, `BclAtomInputFrozenDamp`,
+> `BclAtomInputSmooth`, `BclAtomInputAccel`, `BclAtomInputFeedback`,
+> `BclAtomInputPreInput`, `BclAtomInputHud` (всего 19 переменных);
+> `BclAtomInputDebug` расширен до 0..2, `BclAtomInputInterp` — до 4 (Hermite по
+> `m_aPredVel`) — см. `04`, `10`–`14`.
 
 | Переменная | Скрипт | По умолчанию | Диапазон | Смысл |
 |---|---|---|---|---|

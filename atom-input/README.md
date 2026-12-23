@@ -112,10 +112,17 @@ Azure и Ancient.
   `…bak-20261224-013104` (этап 2), `…bak-20261224-004138` (этап 1). Файлы
   переводов в `data\bestclient-light\languages\` в D: актуальны (бэкапы
   `*.bak-20261224-021156`).
-- Настройки пользователя со скриншота (не менять без спроса): 35 мс, 35 мс
-  others, hook off, accel 60%, adaptation 100%, turn 45, frozen 50, Smooth,
-  safety off, HUD/debug выкл; `bcl_atom_input_feedback` по умолчанию 0 —
-  контур включается слайдером `Error feedback`.
+- Настройки пользователя (не менять без спроса): 35 мс, 35 мс others, hook off,
+  accel 60%, adaptation 100%, turn 45, frozen 50, Smooth, safety off,
+  HUD/debug выкл; новые опции (`Feedback`, `Dummy offset`, `Turn damping X`,
+  `State smoothing`) по умолчанию 0 и пользователем пока не заданы.
+- Быстрая сборка (из любой папки; `-Config Debug` или `Release`):
+  `powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\AsyL1ght\Documents\atom-input\scripts\build-client.ps1" -Root "C:\Users\AsyL1ght\Documents\BestClient-Light" -Config Release -Target everything`.
+  Проверка формата: `%APPDATA%\Python\Python315\Scripts\clang-format.exe --dry-run --Werror`
+  по `atom_input.h/.cpp`, `menus_bestclient-light.cpp` (остальные правленые файлы
+  не обязаны быть clang-format-clean в базе — не форматировать их целиком).
+- Обновлять документацию в `atom-input/` и синхронизировать в
+  `BestClient-Light\atom-input\` (коммиты в оба репозитория).
 
 ## Кратко об архитектуре
 

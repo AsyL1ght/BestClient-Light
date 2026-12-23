@@ -82,5 +82,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\AsyL1ght\Documents
 powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\AsyL1ght\Documents\atom-input\scripts\build-client.ps1" -Config Release -Target everything
 ```
 
-GTest по умолчанию не скачивается (`-DDOWNLOAD_GTEST=OFF`), чтобы сборка не зависела
-от медленного GitHub. Если тесты нужны — добавьте `-Tests`.
+В текущей конфигурации `build-debug`/`build-release` `SERVER=OFF`, поэтому
+`testrunner` (GTest) не собирается, хотя `DOWNLOAD_GTEST=ON` в кэше. Для
+модульных тестов нужна отдельная конфигурация с `-DSERVER=ON` (и GTest),
+существующие 205 целей клиента при этом не должны ломаться. Пользовательские
+ручные проверки — в `05-testing-and-validation.md` (A/B/C/D/E).
