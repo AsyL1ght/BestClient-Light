@@ -3,13 +3,14 @@
 Обновлено: 2026-12-24. Ниже журнал по датам: ранние записи (с 2026-12-15)
 оставлены как история; актуальные изменения — в разделе «Актуальное состояние».
 
-## Актуальное состояние (2026-12-24, после этапа 5)
+## Актуальное состояние (2026-12-24, после этапа 5 + фиксы `a8401db`)
 
 Ветка `feature/atom-input` в `C:\Users\AsyL1ght\Documents\BestClient-Light`;
 последние коммиты:
 
 | Коммит | Содержание |
 |---|---|
+| `a8401db` | Фиксы: Safety-fade инверсия (`m_SafeFade` — вес якоря: 0 в покое, `+0.5` на смене, `-0.25`/тик; `mix(Pos, RegularPos, Fade)`, лимиты `Base → Relaxed` по Fade), источник ошибки feedback (`m_aPredPos[Tick % 200]` вместо `Cur` дважды), шкала `m_FeedbackDecayTick` (`PredGameTick`), `ResetStats` чистит debug-кэш; чистка мёртвого кода и `CGameClient::HasFastInput()` + один `GetFastInputPos` |
 | `c4fbf20` | Этап 5: `bcl_atom_input_smooth` (0..100%, 0 = выкл): конверт `m_TurnBlend` с плавным спадом (`0.50-0.34*Smooth`/тик) и импульсами от флипа/резкого ускорения, `STATE_TURN` с масштабом blend, плавный `RECOVER` (`RecoverBlend`), `tb=` в debug, слайдер `State smoothing`, `InputsFieldLines` 20/19, переводы |
 | `142d099` | Этап 4: `bcl_atom_input_dummy_amount` (профиль dummy: своё базовое смещение, `LocalBaseAmountMs`, учёт в `IsActive`/`SelfMaxMs`/`HasFastInput`), `bcl_atom_input_turn_damp_x` (горизонтальный TURN, default 0 = выкл), плавный `m_HookBlend` (вход +0.35/тик, выход -0.18/тик, снэп 0.35), `hb=` в debug, слайдеры `Dummy offset`/`Turn damping X`, `InputsFieldLines` 19/18, переводы |
 | `4cff41b` | Этап 3: замкнутый контур по ошибке предсказания (`bcl_atom_input_feedback`, `RecordPredictionError`, `m_FeedbackFade`, HUD/debug/CSV-телеметрия, слайдер `Error feedback`) |
@@ -85,8 +86,11 @@ Tick)`; сравнивается `m_aPredPos[Tick % 200]` (если `m_aPredTick
 `hud_error_units`). См. `12-atom-stage3-error-feedback.md`.
 
 Сборка: `scripts/build-client.ps1` (`-Config Debug|Release`); обе проходят
-после `c4fbf20`. `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
+после `a8401db`. `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
 `menus_bestclient-light.cpp` проходит; `git diff --check` чистый.
+`a8401db` собран в `build-release\DDNet.exe` (7939072 байт, SHA256
+`42F327B95551CFF44447EB1D33D3F586B29051AFC5FB163887C5288DE74DE7AF`), но в D:
+ещё не скопирован — на момент сборки `DDNet.exe` был запущен (PID 25568).
 
 Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - этап 2 (Hermite + damping + пресеты, `9ef1d85`) **скопирован 2026-12-24
@@ -103,13 +107,16 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - этап 5 (`c4fbf20`) **скопирован 2026-12-24 02:11**, когда игра была закрыта:
   бэкап `DDNet.exe.bak-20261224-021156`, SHA256 совпали
   (`2D3D5BE2...073400F6`), длина 7939584; файлы переводов в D: тоже обновлены
-  (`*.bak-20261224-021156`).
+  (`*.bak-20261224-021156`);
+- фиксы `a8401db`: **ещё не скопированы** (в `build-release\DDNet.exe`,
+  7939072 байт, SHA256 `42F327B9...8DE74DE7AF`); скопировать при закрытой игре
+  с бэкапом `DDNet.exe.bak-<stamp>` и сверкой SHA256.
 
 Осталось:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput,
   Hermite и Turn/Frozen damping — B1–B8, пресеты; замкнутый контур —
-  C1–C7; dummy/TURN X/плавный hook — D1–D6; плавные состояния — E1–E6 в
-  `05-testing-and-validation.md`), регресс 9 режимов + Off,
+  C1–C7; dummy/TURN X/плавный hook — D1–D6; плавные состояния — E1–E6; фиксы
+  `a8401db` — F1–F4 в `05-testing-and-validation.md`), регресс 9 режимов + Off,
   spectate/practice/map change, вёрстка UI на разных масштабах,
   `.clang-tidy`, модульные тесты.
 - Оставшийся пункт (см. `06`, `14`): автотест-сравнение режимов на записанной

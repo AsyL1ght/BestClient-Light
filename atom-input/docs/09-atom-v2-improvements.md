@@ -1,6 +1,7 @@
 # 09. Atom v2 — первый этап улучшений (сделано)
 
-Дата: 2026-12-21.
+Дата: 2026-12-21. Инверсия Safety-fade, описанная в разделе 2, исправлена
+2026-12-24 в `a8401db` (см. сноску в разделе 2 и `08`).
 
 Реализовано в ветке `feature/atom-input` клиента `BestClient-Light`.
 
@@ -27,19 +28,31 @@ EMA) вызывался из нескольких мест за кадр для 
 визуальный скачок на величину смещения (до нескольких пикселей).
 
 Стало:
-- в `CAtomProfile` добавлены `m_SafeFade` (0..1) и `m_SafeFadeTick`;
+- в `CAtomProfile` добавлены `m_SafeFade` (0..1, вес якоря на `RegularPos`) и
+  `m_SafeFadeTick`;
 - `UpdateSafetyFade()` вызывается один раз на предсказанный тик:
-  - при смене состояния `m_SafeFade -= 0.5` (но не ниже 0);
-  - иначе `m_SafeFade += 0.25` (но не выше 1).
-  Первый тик после загрузки/реконнекта — `m_SafeFade = 1` (или 0, если уже смена).
+  - при смене состояния `m_SafeFade += 0.5` (не выше 1);
+  - иначе `m_SafeFade -= 0.25` (не ниже 0).
+  Первый тик после загрузки/реконнекта — `m_SafeFade = 1`, если уже смена,
+  иначе 0.
 - `SamplePos` при `SafeGuard`:
-  - `Fade = m_SafeFade`, `Anchored = mix(Pos, RegularPos, Fade)` — т.е. сдвиг
-    затухает к обычной позиции за ~2 тика (`1 → 0.5 → 0`), а не снэпится;
-  - предел вылета расширяется на время затухания:
-    `BaseMaxAdvance = max(24, |vel| * AmountMs/1000 * 1.75 + 18)`,
-    `RelaxedMaxAdvance = max(96, BaseMaxAdvance * 2 + 48)`,
-    `MaxAdvance = Base * Fade + Relaxed * (1 - Fade)`.
+  - `Fade = m_SafeFade`, `Anchored = mix(Pos, RegularPos, Fade)`: в покое
+    `Fade = 0` → полный спекулятивный сдвиг `Pos`, на смене состояния сдвиг
+    плавно притягивается к обычной позиции, а после снятия смены возвращается
+    за ~2 тика (`0.5 → 0.25 → 0`);
+  - предел вылета расширяется на время якорения:
+    `BaseMaxParallel = max(24, |vel| * AmountMs/1000 * 1.75 + 18)`,
+    `BaseMaxPerp = max(10, |vel| * AmountMs/1000 * 0.35 + 8)`,
+    `RelaxedMaxParallel = max(96, BaseMaxParallel * 2 + 48)`,
+    `RelaxedMaxPerp = max(48, BaseMaxPerp * 2 + 24)`,
+    `MaxParallel = BaseMaxParallel + (RelaxedMaxParallel - BaseMaxParallel) * Fade`,
+    `MaxPerp = BaseMaxPerp + (RelaxedMaxPerp - BaseMaxPerp) * Fade`.
 - `Safety = off` или не локальный клиент — без изменений (для других fade = 0).
+
+> Исправлено 2026-12-24: раньше `mix(Pos, RegularPos, Fade)` и пределы были с
+> `Fade`, начинавшимся с 1 и убывавшим на смене — из-за этого при включённом
+> `Safety` сдвиг был притянут к `RegularPos` постоянно, а на смене состояния
+> отпускался. Теперь `Fade` — вес якоря (0 в покое, растёт на смене).
 
 ## 3. Debug v2
 
@@ -57,7 +70,7 @@ EMA) вызывался из нескольких мест за кадр для 
 - `raw` — цель до клэмпа по горизонту
 - `clamp` — был ли применён клэмп
 - `horizon` — доступный горизонт в мс
-- `fade` — текущий Safety fade (0..1)
+- `fade` — текущий Safety fade (вес якоря 0..1: 0 = полный сдвиг, 1 = у `RegularPos`)
 
 Счётчики сеанса (сбрасываются в `OnReset`), строка `stats`:
 - `ticks` — число предсказанных тиков локального клиента;

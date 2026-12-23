@@ -166,3 +166,12 @@
 | E4 | `smooth 100`, резкая смена скорости без флипа (удар/поворот 90° на земле или в воздухе) | При `dot < 0.25*|v||v'|` и `Rel > 0.30` появляется импульс `(Rel-0.30)/0.50` по большей компоненте `Δv`; слабые изменения (Rel ≤ 0.30) не трогают `tb` |
 | E5 | `smooth 100`, выход из заморозки | `RECOVER` (1–2 тика): цель = `RawBase * (1 - FrozenDamp*Adapt*RecoverBlend)`, `RecoverBlend` = 1, 0.5 → 0; без скачка на первом тике; в `HOOK_SELF`/`FROZEN` импульсы TURN не накапливаются |
 | E6 | Вёрстка Settings → Inputs → Atom, поиск, ru/zh | Строк 20 с hook / 19 без hook; `State smoothing` сразу после `Frozen damping`; поиск находит `State smoothing`; переводы «Сглаживание состояний»/«状态平滑»; в debug `self:` есть `tb=` |
+
+## 13. Проверки исправлений `a8401db` (Safety-fade, feedback, интеграция)
+
+| # | Проверка | Ожидание |
+|---|---|---|
+| F1 | `bcl_atom_input_safe 1`, обычный бег/хук/заморозка (`debug 1`) | В покое `fade=0.00` и позиция — полный спекулятивный сдвиг; на смене состояния/хука `fade` растёт `0 → 0.5 → 1` и сдвиг плавно притягивается к `RegularPos`, после снятия mismatch `fade` убывает `-0.25/тик` (`1 → 0.75 → … → 0`); при `safe 0` поведение как раньше (fade не влияет) |
+| F2 | `bcl_atom_input_feedback 100`, `debug 1`, лаг/резкий ввод | `err` в `self:`/`atom_status` становится ненулевым на расхождениях (раньше всегда 0), `fb` проседает ниже 1.00 и восстанавливается; в `stats:` растут `errors/avg_err/max_err`; при `err` ниже порога `fb=1.00` |
+| F3 | `bcl_atom_input_feedback 100`, высокая латентность | Восстановление `+0.07` на предсказанный тик (`m_FeedbackDecayTick` = `PredGameTick`), не ускоряется на величину латентности; `atom_reset_stats` обнуляет счётчики и не даёт ложного `transition` на следующем debug-тике |
+| F4 | Регресс ввода/рендера | `HasFastInput` (через `CGameClient::HasFastInput()`) включает `CheckNewInput` для всех 10 режимов как раньше; в `UpdateRenderedCharacters` для Atom/Ancient/Cloud/etc. `GetFastInputPos` вызывается не более одного раза на клиента и та же ветка приоритетов (immediate → improved → freeze → ancient → fast) |

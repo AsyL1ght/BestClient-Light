@@ -57,6 +57,7 @@ Azure и Ancient.
 
 | Коммит | Что сделано |
 |---|---|
+| `a8401db` | Фиксы: Safety-fade (`m_SafeFade` теперь вес якоря: 0 в покое/растёт `+0.5` на смене, спад `-0.25`/тик; `Anchored = mix(Pos, RegularPos, Fade)`, лимиты `Base → Relaxed` по Fade); `RecordPredictionError` сравнивает `m_aPredPos[Tick % 200]` с подтверждённой позицией (раньше `Cur` дважды → `err=0`); `m_FeedbackDecayTick` в шкале `PredGameTick`; `ResetStats` чистит debug-кэш; удалён мёртвый код (`SelfAmountMs`, `ApplyToRenderedPos`, `m_State`, `m_LastHookTick`, `m_aLastTargetMs`); `CGameClient::HasFastInput()` через `IGameClient` вместо списка режимов в `client.cpp`; один `GetFastInputPos` в `UpdateRenderedCharacters` |
 | `c4fbf20` | Этап 5: `bcl_atom_input_smooth` (0..100%, 0 = выкл): конверт `m_TurnBlend` с плавным спадом (`0.50 - 0.34*Smooth`/тик) и импульсами от флипа/резкого ускорения, цель `TURN` с масштабом blend, плавный `RECOVER`, `tb=` в debug, слайдер `State smoothing` |
 | `142d099` | Этап 4: `bcl_atom_input_dummy_amount` (профиль dummy), `bcl_atom_input_turn_damp_x` (горизонтальный `TURN`), плавный `m_HookBlend` (вход +0.35/тик, выход -0.18/тик), `hb=` в debug, слайдеры `Dummy offset`/`Turn damping X`, переводы |
 | `4cff41b` | Этап 3: замкнутый контур по ошибке предсказания (`bcl_atom_input_feedback`, `RecordPredictionError`, `m_FeedbackFade`), HUD/debug/CSV-телеметрия, слайдер `Error feedback` |
@@ -112,6 +113,12 @@ Azure и Ancient.
   `…bak-20261224-013104` (этап 2), `…bak-20261224-004138` (этап 1). Файлы
   переводов в `data\bestclient-light\languages\` в D: актуальны (бэкапы
   `*.bak-20261224-021156`).
+- `a8401db` (фиксы Safety-fade/feedback/интеграции) **собран** в
+  `build-release\DDNet.exe` (длина 7939072, SHA256
+  `42F327B9…6DE74DE7AF`), но **ещё НЕ скопирован** в D: — во время сборки
+  `DDNet.exe` был запущен (PID 25568). При закрытой игре скопировать с
+  бэкапом `DDNet.exe.bak-<stamp>`, затем обновить переводы (код переводов не
+  менялся, но синхронизировать) и проверить `get-process DDNet` перед copy.
 - Настройки пользователя (не менять без спроса): 35 мс, 35 мс others, hook off,
   accel 60%, adaptation 100%, turn 45, frozen 50, Smooth, safety off,
   HUD/debug выкл; новые опции (`Feedback`, `Dummy offset`, `Turn damping X`,
