@@ -661,24 +661,24 @@ float CAtomInput::StabilizedAmountMs(const CGameClient &GameClient, int ClientId
 		ResultMs = std::clamp(Profile.m_SmoothedMs, 0.0f, UpperMs);
 		Profile.m_SmoothedMs = ResultMs;
 
-		if(g_Config.m_BclAtomInputHud || g_Config.m_BclAtomInputDebug)
-		{
-			int HudTicks = 0;
-			float HudIntra = 0.0f;
-			SplitAmount(GameClient, ResultMs, HudTicks, HudIntra);
-			m_HudState = State;
-			m_HudTargetMs = TargetMs;
-			m_HudRawTargetMs = RawTargetMs;
-			m_HudSmoothedMs = ResultMs;
-			m_HudFade = std::clamp(Profile.m_SafeFade, 0.0f, 1.0f);
-			m_HudAccel = std::clamp(Profile.m_AccelFade, 0.0f, 1.0f);
-			m_HudFeedback = std::clamp(Profile.m_FeedbackFade, 0.35f, 1.0f);
-			m_HudError = Profile.m_LastErrorUnits;
-			m_HudTick = PredTick;
-			m_HudValid = IsValidPredSample(GameClient, ClientId, PredTick + HudTicks, HudIntra);
-			m_HudClamped = Clamped;
-			m_HudHorizonMs = MaxAvailableMs;
-		}
+		// bestclient-light: keep the status snapshot current even when the HUD
+		// overlay and debug output are disabled, so atom_status is meaningful.
+		int HudTicks = 0;
+		float HudIntra = 0.0f;
+		SplitAmount(GameClient, ResultMs, HudTicks, HudIntra);
+		m_HudState = State;
+		m_HudTargetMs = TargetMs;
+		m_HudRawTargetMs = RawTargetMs;
+		m_HudSmoothedMs = ResultMs;
+		m_HudFade = std::clamp(Profile.m_SafeFade, 0.0f, 1.0f);
+		m_HudAccel = std::clamp(Profile.m_AccelFade, 0.0f, 1.0f);
+		m_HudFeedback = std::clamp(Profile.m_FeedbackFade, 0.35f, 1.0f);
+		m_HudError = Profile.m_LastErrorUnits;
+		m_HudTick = PredTick;
+		m_HudValid = IsValidPredSample(GameClient, ClientId, PredTick + HudTicks, HudIntra);
+		m_HudClamped = Clamped;
+		m_HudHorizonMs = MaxAvailableMs;
+		// bestclient-light
 
 		DebugOutput(GameClient, ClientId, State, RawTargetMs, TargetMs, ResultMs, PredTick, Clamped, MaxAvailableMs);
 	}
@@ -1010,7 +1010,7 @@ void CAtomInput::UpdateTurnBlend(const CGameClient &GameClient, int ClientId, in
 
 void CAtomInput::RecordPredictionError(const CGameClient &GameClient, int ClientId, vec2 PredictedPos, vec2 ActualPos, int Tick) const
 {
-	if(!IsActive() || g_Config.m_BclAtomInputFeedback <= 0)
+	if(!IsActive())
 		return;
 	const int Conn = LocalConn(GameClient, ClientId);
 	if(Conn < 0 || ClientId < 0 || ClientId >= MAX_CLIENTS || Tick <= 0)
@@ -1022,7 +1022,8 @@ void CAtomInput::RecordPredictionError(const CGameClient &GameClient, int Client
 		return;
 
 	const float Error = distance(PredictedPos, ActualPos);
-	if(g_Config.m_BclAtomInputDebug != 0 && Error > 0.0f)
+	// Telemetry is independent of the feedback strength / debug toggle.
+	if(Error > 0.0f)
 	{
 		m_DebugErrorSamples++;
 		m_DebugErrorSumUnits += (double)Error;
@@ -1031,14 +1032,15 @@ void CAtomInput::RecordPredictionError(const CGameClient &GameClient, int Client
 	const vec2 Vel = GameClient.m_aClients[ClientId].m_Predicted.m_Vel;
 	const float Trusted = std::max(6.0f, length(Vel) * 2.5f);
 	const float Threshold = std::max(4.0f, 0.40f * Trusted);
-	if(Error <= Threshold)
+	CAtomProfile &Profile = m_aProfile[Conn];
+	if(Error > Threshold)
+		Profile.m_LastErrorUnits = Error;
+	if(g_Config.m_BclAtomInputFeedback <= 0 || Error <= Threshold)
 		return;
 
-	CAtomProfile &Profile = m_aProfile[Conn];
 	if(Profile.m_FeedbackErrorTick == Tick)
 		return;
 	Profile.m_FeedbackErrorTick = Tick;
-	Profile.m_LastErrorUnits = Error;
 
 	const float Strength = std::clamp(g_Config.m_BclAtomInputFeedback / 100.0f, 0.0f, 1.0f);
 	const float Excess = (Error - Threshold) / Trusted;
