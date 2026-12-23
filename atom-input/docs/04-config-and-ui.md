@@ -18,6 +18,7 @@
 | `BclAtomInputInterp` | `bcl_atom_input_interp` | `3` | `1` | `4` | `CLIENT \| SAVE` | Интерполяция: 1 Linear, 2 Cubic, 3 Smooth, 4 Hermite (по скоростям) |
 | `BclAtomInputSafe` | `bcl_atom_input_safe` | `1` | `0` | `1` | `CLIENT \| SAVE` | Защита от вылетов и резких смен состояния |
 | `BclAtomInputAccel` | `bcl_atom_input_accel` | `60` | `0` | `100` | `CLIENT \| SAVE` | Сила гашения смещения при скачке скорости, % (0 = выкл) |
+| `BclAtomInputFeedback` | `bcl_atom_input_feedback` | `0` | `0` | `100` | `CLIENT \| SAVE` | Сила замкнутого контура по ошибке предсказания, % (0 = выкл) |
 | `BclAtomInputPreInput` | `bcl_atom_input_preinput` | `0` | `0` | `1` | `CLIENT \| SAVE` | Применять Atom к другим только после `m_ReceivedPreInput` |
 | `BclAtomInputDebug` | `bcl_atom_input_debug` | `0` | `0` | `2` | `CLIENT \| SAVE` | Debug: 0 выкл, 1 раз в секунду summary, 2 + события смены состояния |
 | `BclAtomInputHud` | `bcl_atom_input_hud` | `0` | `0` | `1` | `CLIENT \| SAVE` | Компактный HUD-оверлей Atom (слева сверху) |
@@ -148,10 +149,10 @@ else if(InputsMode == BC_INPUTS_ATOM)
   `Cautious / Balanced / Aggressive` (пресеты),
   `Prediction offset`, `Others offset`, `Atom input others`,
   `Wait for preinput`, `Hook amount` (чекбокс) + `Hook amount` (слайдер при hook),
-  `Accel damping`, `Adaptation`, `Turn damping`, `Frozen damping`,
-  `Interpolation` (лейбл + ряд из 4 кнопок Linear / Cubic / Smooth / Hermite),
-  `Safety`, `HUD overlay`, `Debug`.
-- `InputsFieldLines` для Atom = `16.0f` с hook / `15.0f` без hook.
+  `Accel damping`, `Error feedback`, `Adaptation`, `Turn damping`,
+  `Frozen damping`, `Interpolation` (лейбл + ряд из 4 кнопок
+  Linear / Cubic / Smooth / Hermite), `Safety`, `HUD overlay`, `Debug`.
+- `InputsFieldLines` для Atom = `17.0f` с hook / `16.0f` без hook.
 - Пресеты (`BestClientLightApplyAtomPreset`, таблица `s_aAtomPresets`) меняют
   только 9 настроек профиля; активный пресет подсвечивается, если все 9
   совпадают (`BestClientLightMatchingAtomPreset`). Значения:
@@ -163,13 +164,17 @@ else if(InputsMode == BC_INPUTS_ATOM)
 | `Aggressive` | 47 | 47 | 1 | 37 | 45 | 100 | 35 | 40 | 3 (Smooth) |
 
   Тумблеры `Atom input others`, `Wait for preinput`, `Safety`, `HUD overlay`,
-  `Debug` пресеты не меняют. Текущие настройки пользователя (35/35, hook off,
+  `Debug` и `Error feedback` пресеты не меняют. Текущие настройки пользователя (35/35, hook off,
   accel 60, turn 45, frozen 50) совпадают с `Balanced`.
+- `Error feedback` (0..100%, по умолчанию 0) — слайдер сразу после
+  `Accel damping`; включает замкнутый контур по ошибке предсказания
+  (подробно — `12-atom-stage3-error-feedback.md`). При 0 поведение и HUD
+  полностью прежние.
 - `Debug` — циклический чекбокс 0 → 1 → 2 → 0 (через локальный уровень и
   `% 3`, а не xor, чтобы 2 не превращалось в 3).
 - В `settings_search_catalog.inl` записи Atom: `Prediction offset`, `Others offset`,
   `Atom input others`, `Hook amount` (две), `Adaptation`, `Turn damping`,
-  `Frozen damping`, `Interpolation`, `Safety`, `Accel damping`,
+  `Frozen damping`, `Interpolation`, `Safety`, `Accel damping`, `Error feedback`,
   `Wait for preinput`, `HUD overlay`, `Debug`.
 - HUD-оверлей рисуется в `CAtomInput::OnRender` в координатах 300-height
   (122×37 слева сверху): состояние, полоски target/smoothed, `OK/INVALID/CLAMP`,
@@ -179,6 +184,7 @@ else if(InputsMode == BC_INPUTS_ATOM)
 - Локализация: `data/bestclient-light/languages/russian.txt` и
   `simplified_chinese.txt` дополнены секциями `[BestClient Light]` для
   `Prediction offset`, `Others offset`, `Hook amount`, `Wait for preinput`,
-  `Accel damping`, `Turn damping`, `Frozen damping`, `Interpolation`,
-  `Linear`, `Cubic`, `Smooth`, `Hermite`, `HUD overlay`, `Cautious`, `Balanced`,
-  `Aggressive`. При копировании Release в D: обновить и эти файлы данных (не только exe).
+  `Accel damping`, `Turn damping`, `Frozen damping`, `Error feedback`,
+  `Interpolation`, `Linear`, `Cubic`, `Smooth`, `Hermite`, `HUD overlay`,
+  `Cautious`, `Balanced`, `Aggressive`. При копировании Release в D: обновить
+  и эти файлы данных (не только exe).

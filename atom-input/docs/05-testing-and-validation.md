@@ -132,3 +132,15 @@
 | B6 | Вёрстка Settings → Inputs → Atom | 15 строк с hook / 14 без hook, слайдеры `Turn damping`/`Frozen damping` и 4 кнопки интерполяции не обрезаны, поиск находит оба новых слайдера |
 | B7 | Русский язык (`cl_language russian`) | Новые подписи Atom отображаются по-русски (или фолбэк на EN, если файлы данных в D: не обновлены) |
 | B8 | Пресеты `Cautious / Balanced / Aggressive` | Клик выставляет 9 значений и включает/выключает hook; активный пресет подсвечен; ручная правка любого из 9 значений снимает подсветку; тумблеры others/preinput/safety/HUD/debug не меняются; при значениях Cautious (28/28/hook 30/accel 75/turn 50/frozen 55) ничего не обрезано в вёрстке 16/15 строк |
+
+## 10. Проверки этапа 3 (замкнутый контур по ошибке предсказания)
+
+| # | Проверка | Ожидание |
+|---|---|---|
+| C1 | `bcl_atom_input_feedback 0` (по умолчанию) | Поведение, HUD и debug полностью как в этапе 2; `Error feedback` стоит на 0%, `fb` не появляется в HUD |
+| C2 | `bcl_atom_input_feedback 60`, обычный бег/хук/заморозка | Ошибок мало; при обычном движении `err` ≈ 0–2 юнита, `fb` = 1.00; намеренно нестабильная сеть/резкий ввод — редкие просадки `fb` |
+| C3 | `bcl_atom_input_debug 1` (в консоли) | В строке `self:` есть `accel= fb= err=`, в `stats:` — `error_samples/avg_error/max_error`; `atom_status` показывает `fb` и `err` |
+| C4 | `atom_dump` после игры | В `atom_stats.csv` есть `error_samples`, `error_avg_units`, `error_max_units`, `feedback_scale`, `hud_error_units`; `atom_reset_stats` обнуляет эти счётчики |
+| C5 | Вёрстка Settings → Inputs → Atom | Слайдер `Error feedback` виден сразу после `Accel damping`; всего 17 строк с hook / 16 без hook; ничего не обрезано; поиск находит `Error feedback` |
+| C6 | `bcl_atom_input_feedback 100` + высокая задержка/потери | Просадка `fb` до ~0.35 на больших расхождениях, восстановление к 1.0 за ~9–10 тиков; нет залипания на нуле |
+| C7 | `bcl_atom_input_hud 1` при включённом feedback | Нижняя строка панели показывает `fb` и `err` (при 0 — по-прежнему `raw`); при `err` больших значений HUD не обрезается (буфер 128) |

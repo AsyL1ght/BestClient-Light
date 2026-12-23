@@ -37,7 +37,8 @@ Azure и Ancient.
 | [docs/08-implementation-progress.md](docs/08-implementation-progress.md) | Что уже реализовано в Atom (факт по коду) |
 | [docs/09-atom-v2-improvements.md](docs/09-atom-v2-improvements.md) | Улучшения v2: кэш на тик, плавный Safety-fade, Debug v2 (0/1/2) |
 | [docs/10-atom-stage1.md](docs/10-atom-stage1.md) | Этап 1: accel damping, анизотропный клэмп, умные «другие», HUD, команды `atom_*` |
-| [docs/11-atom-stage2.md](docs/11-atom-stage2.md) | Этап 2 (часть 1): Hermite-интерполяция по `m_aPredVel`, отдельные `Turn damp`/`Frozen damp`, переводы |
+| [docs/11-atom-stage2.md](docs/11-atom-stage2.md) | Этап 2 (часть 1): Hermite-интерполяция по `m_aPredVel`, отдельные `Turn damp`/`Frozen damp`, пресеты, переводы |
+| [docs/12-atom-stage3-error-feedback.md](docs/12-atom-stage3-error-feedback.md) | Этап 3: замкнутый контур по ошибке предсказания (`bcl_atom_input_feedback`), телеметрия и UI |
 
 ## Рабочее окружение
 
@@ -54,6 +55,7 @@ Azure и Ancient.
 
 | Коммит | Что сделано |
 |---|---|
+| `4cff41b` | Этап 3: замкнутый контур по ошибке предсказания (`bcl_atom_input_feedback`, `RecordPredictionError`, `m_FeedbackFade`), HUD/debug/CSV-телеметрия, слайдер `Error feedback` |
 | `9ef1d85` | Пресеты Atom `Cautious / Balanced / Aggressive` (ряд кнопок в меню), переводы |
 | `b226733` | Этап 2 (часть 1): `m_aPredVel[200]` + Hermite (interp 4), `TurnDamp`/`FrozenDamp`, UI 4 кнопки, переводы ru/zh |
 | `07f0997` | `fix(atom-input)`: `str_copy` вместо `str_format` без аргументов (иначе Release не собирался) |
@@ -69,7 +71,10 @@ Azure и Ancient.
   `bcl_atom_input_adapt` (0..100%), `bcl_atom_input_turn_damp` (0..100%, 45),
   `bcl_atom_input_frozen_damp` (0..100%, 50), `bcl_atom_input_accel` (0..100%, 60),
   `bcl_atom_input_interp` (1..4: Linear/Cubic/Smooth/Hermite), `bcl_atom_input_safe`,
-  `bcl_atom_input_preinput`, `bcl_atom_input_hud`, `bcl_atom_input_debug` (0/1/2).
+  `bcl_atom_input_preinput`, `bcl_atom_input_hud`, `bcl_atom_input_debug` (0/1/2),
+  `bcl_atom_input_feedback` (0..100%, по умолчанию 0 = выкл; замкнутый контур
+  по ошибке предсказания — чем выше, тем сильнее кратковременно сжимается
+  смещение при расхождении с подтверждённой позицией снимка).
 - Команды: `atom_status`, `atom_reset_stats`, `atom_dump` (`atom_stats.csv` в save).
 - Пресет-сюрприз: `%APPDATA%\DDNet\atom_surprise.cfg` и копия в папке клиента D:.
 
@@ -82,8 +87,9 @@ Azure и Ancient.
   TurnDamp, FrozenDamp, Interp); тумблеры others/safety/HUD/preinput/debug не трогают.
 - Следующие этапы улучшений (не начаты): профиль dummy, отдельные профили TURN
   по горизонтали/вертикали (сейчас один `Turn damping` на все TURN), плавное
-  включение hook-профиля, замкнутый контур по ошибке предсказания (телеметрия
-  уже собирается debug/HUD).
+  включение hook-профиля, автотест-сравнение режимов на записанной демке.
+  Замкнутый контур по ошибке предсказания реализован (`docs/12`, по умолчанию
+  выключен: `bcl_atom_input_feedback 0`).
 - Release-копия в `D:\SteamLibrary\steamapps\common\best-client-light`:
   в момент сборки этапа 2 игра была запущена (PID 24104), поэтому новый exe
   остался в `build-release\DDNet.exe`. После выхода из игры скопировать его
@@ -122,7 +128,9 @@ Azure и Ancient.
   - [x] Этап 1: accel damping, анизотропный клэмп, умные «другие», HUD, `atom_*` (`docs/10`)
   - [x] Этап 2 (часть 1): Hermite по `m_aPredVel`, `TurnDamp`/`FrozenDamp`, переводы (`docs/11`)
   - [x] Этап 2: пресеты `Cautious / Balanced / Aggressive` (`docs/11`)
+  - [x] Этап 3: замкнутый контур по ошибке предсказания (`docs/12`, коммит `4cff41b`)
   - [x] Release этапа 1 скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`
-  - [ ] Release этапа 2 (с пресетами) скопировать в D: после закрытия игры (сейчас она запущена)
+  - [x] Release этапа 2 (Hermite/damping/пресеты) скопирован в D: (`DDNet.exe.bak-20261224-013104`)
+  - [ ] Release этапа 3 (`4cff41b`) скопировать в D: после закрытия игры (сейчас она запущена)
   - Осталось: in-game тесты/регресс, модульные тесты, `.clang-tidy`, оставшиеся
     пункты этапов 2–3 (`docs/06`, `docs/08`)
