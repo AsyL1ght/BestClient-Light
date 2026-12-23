@@ -1629,3 +1629,55 @@ Safety
 [BestClient Light]
 Debug
 == 调试
+
+[BestClient Light]
+Prediction offset
+== 预测偏移
+
+[BestClient Light]
+Others offset
+== 其他玩家偏移
+
+[BestClient Light]
+Hook amount
+== 钩子偏移
+
+[BestClient Light]
+Wait for preinput
+== 等待预输入
+
+[BestClient Light]
+Accel damping
+== 加速度抑制
+
+[BestClient Light]
+Turn damping
+== 转向抑制
+
+[BestClient Light]
+Frozen damping
+== 冻结抑制
+
+[BestClient Light]
+Interpolation
+== 插值
+
+[BestClient Light]
+Linear
+== 线性
+
+[BestClient Light]
+Cubic
+== 三次
+
+[BestClient Light]
+Smooth
+== 平滑
+
+[BestClient Light]
+Hermite
+== 埃尔米特
+
+[BestClient Light]
+HUD overlay
+== HUD 叠加层

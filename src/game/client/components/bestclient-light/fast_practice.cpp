@@ -1368,6 +1368,9 @@ void CFastPractice::SeedPredictionHistory()
 			if(Tick < 0)
 				break;
 			GameClient()->m_aClients[ClientId].m_aPredPos[Tick % 200] = pChar->Core()->m_Pos;
+			// bestclient-light
+			GameClient()->m_aClients[ClientId].m_aPredVel[Tick % 200] = pChar->Core()->m_Vel;
+			// bestclient-light
 			GameClient()->m_aClients[ClientId].m_aPredTick[Tick % 200] = Tick;
 		}
 	}
@@ -1449,6 +1452,9 @@ void CFastPractice::StorePredictionState(int Tick, int FinalTickRegular, int Fin
 			CacheRegularPredictedCore(ClientId, pChar->GetCore());
 
 		GameClient()->m_aClients[ClientId].m_aPredPos[Tick % 200] = pChar->Core()->m_Pos;
+		// bestclient-light
+		GameClient()->m_aClients[ClientId].m_aPredVel[Tick % 200] = pChar->Core()->m_Vel;
+		// bestclient-light
 		GameClient()->m_aClients[ClientId].m_aPredTick[Tick % 200] = Tick;
 
 		if(Tick > FinalTickRegular)

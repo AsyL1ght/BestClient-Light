@@ -3411,6 +3411,9 @@ void CGameClient::OnPredict()
 					continue;
 				// bestclient-light
 				m_aClients[i].m_aPredPos[Tick % 200] = pChar->Core()->m_Pos;
+				// bestclient-light
+				m_aClients[i].m_aPredVel[Tick % 200] = pChar->Core()->m_Vel;
+				// bestclient-light
 				m_aClients[i].m_aPredTick[Tick % 200] = Tick;
 			}
 
@@ -4621,6 +4624,9 @@ void CGameClient::UpdatePrediction()
 						continue;
 					// bestclient-light
 					m_aClients[i].m_aPredPos[Tick % 200] = pChar->Core()->m_Pos;
+					// bestclient-light
+					m_aClients[i].m_aPredVel[Tick % 200] = pChar->Core()->m_Vel;
+					// bestclient-light
 					m_aClients[i].m_aPredTick[Tick % 200] = Tick;
 				}
 		}
@@ -4661,6 +4667,9 @@ void CGameClient::UpdatePrediction()
 				continue;
 			// bestclient-light
 			m_aClients[i].m_aPredPos[Client()->GameTick(g_Config.m_ClDummy) % 200] = pChar->Core()->m_Pos;
+			// bestclient-light
+			m_aClients[i].m_aPredVel[Client()->GameTick(g_Config.m_ClDummy) % 200] = pChar->Core()->m_Vel;
+			// bestclient-light
 			m_aClients[i].m_aPredTick[Client()->GameTick(g_Config.m_ClDummy) % 200] = Client()->GameTick(g_Config.m_ClDummy);
 		}
 

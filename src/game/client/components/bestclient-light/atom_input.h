@@ -96,6 +96,8 @@ private:
 	void StoreCachedAmount(int ClientId, int PredTick, float StepMs, uint64_t Stamp, float AmountMs) const;
 	void SplitAmount(const CGameClient &GameClient, float AmountMs, int &Ticks, float &Intra) const;
 	vec2 Interpolate(const vec2 &PrevPos, const vec2 &CurPos, float Fraction) const;
+	vec2 InterpolateHermite(const vec2 &PrevPos, const vec2 &CurPos, const vec2 &PrevVel, const vec2 &CurVel, float Fraction) const;
+	vec2 InterpolateWithVel(const vec2 &PrevPos, const vec2 &CurPos, const vec2 &PrevVel, const vec2 &CurVel, float Fraction) const;
 	bool IsValidPredSample(const CGameClient &GameClient, int ClientId, int Tick, float Intra, vec2 *pOutPos = nullptr) const;
 	vec2 SamplePos(const CGameClient &GameClient, int ClientId, float AmountMs, bool SafeGuard) const;
 	void UpdateSafetyFade(const CGameClient &GameClient, int ClientId, int PredTick) const;

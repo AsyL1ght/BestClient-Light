@@ -1801,3 +1801,55 @@ Safety
 [BestClient Light]
 Debug
 == Отладка
+
+[BestClient Light]
+Prediction offset
+== Смещение предсказания
+
+[BestClient Light]
+Others offset
+== Смещение для других
+
+[BestClient Light]
+Hook amount
+== Смещение хука
+
+[BestClient Light]
+Wait for preinput
+== Ждать преинпут
+
+[BestClient Light]
+Accel damping
+== Гашение ускорения
+
+[BestClient Light]
+Turn damping
+== Гашение разворота
+
+[BestClient Light]
+Frozen damping
+== Гашение заморозки
+
+[BestClient Light]
+Interpolation
+== Интерполяция
+
+[BestClient Light]
+Linear
+== Линейная
+
+[BestClient Light]
+Cubic
+== Кубическая
+
+[BestClient Light]
+Smooth
+== Плавная
+
+[BestClient Light]
+Hermite
+== Эрмита
+
+[BestClient Light]
+HUD overlay
+== HUD-оверлей

@@ -75,6 +75,8 @@ uint64_t CAtomInput::ConfigStamp() const
 	Mix((uint64_t)g_Config.m_BclAtomInputHook);
 	Mix((uint64_t)g_Config.m_BclAtomInputHookAmount);
 	Mix((uint64_t)g_Config.m_BclAtomInputAdapt);
+	Mix((uint64_t)g_Config.m_BclAtomInputTurnDamp);
+	Mix((uint64_t)g_Config.m_BclAtomInputFrozenDamp);
 	Mix((uint64_t)g_Config.m_BclAtomInputInterp);
 	Mix((uint64_t)g_Config.m_BclAtomInputSafe);
 	Mix((uint64_t)g_Config.m_BclAtomInputAccel);
@@ -426,6 +428,8 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 	const int Conn = Local ? LocalConn(GameClient, ClientId) : -1;
 	const bool HookEnabled = g_Config.m_BclAtomInputHook != 0;
 	const bool Frozen = IsFrozenClient(GameClient, ClientId);
+	const float TurnDamp = std::clamp(g_Config.m_BclAtomInputTurnDamp / 100.0f, 0.0f, 1.0f);
+	const float FrozenDamp = std::clamp(g_Config.m_BclAtomInputFrozenDamp / 100.0f, 0.0f, 1.0f);
 
 	if(Local && Conn >= 0)
 	{
@@ -507,9 +511,9 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 		case STATE_HOOK_SELF:
 			return HookAmountMs();
 		case STATE_FROZEN:
-			return RawBaseMs * (1.0f - 0.50f * Adaptation());
+			return RawBaseMs * (1.0f - FrozenDamp * Adaptation());
 		case STATE_TURN:
-			return MoveBaseMs * (1.0f - 0.45f * Adaptation());
+			return MoveBaseMs * (1.0f - TurnDamp * Adaptation());
 		case STATE_RECOVER:
 			return RawBaseMs;
 		case STATE_CRUISE:
@@ -530,7 +534,7 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 	case STATE_HOOK_LINKED:
 		return HookEnabled ? HookAmountMs() : OthersBaseMs;
 	case STATE_FROZEN:
-		return OthersBaseMs * (1.0f - 0.50f * Adaptation());
+		return OthersBaseMs * (1.0f - FrozenDamp * Adaptation());
 	case STATE_CRUISE:
 	default:
 		return OthersBaseMs;
@@ -675,6 +679,27 @@ vec2 CAtomInput::Interpolate(const vec2 &PrevPos, const vec2 &CurPos, float Frac
 	return mix(PrevPos, CurPos, Blend);
 }
 
+vec2 CAtomInput::InterpolateHermite(const vec2 &PrevPos, const vec2 &CurPos, const vec2 &PrevVel, const vec2 &CurVel, float Fraction) const
+{
+	// Velocities are stored in position units per tick, so they can be used
+	// directly as Hermite tangents without rescaling by the tick rate.
+	const float T = std::clamp(Fraction, 0.0f, 1.0f);
+	const float T2 = T * T;
+	const float T3 = T2 * T;
+	const float H00 = 2.0f * T3 - 3.0f * T2 + 1.0f;
+	const float H10 = T3 - 2.0f * T2 + T;
+	const float H01 = -2.0f * T3 + 3.0f * T2;
+	const float H11 = T3 - T2;
+	return PrevPos * H00 + PrevVel * H10 + CurPos * H01 + CurVel * H11;
+}
+
+vec2 CAtomInput::InterpolateWithVel(const vec2 &PrevPos, const vec2 &CurPos, const vec2 &PrevVel, const vec2 &CurVel, float Fraction) const
+{
+	if(std::clamp(g_Config.m_BclAtomInputInterp, 1, 4) == 4)
+		return InterpolateHermite(PrevPos, CurPos, PrevVel, CurVel, Fraction);
+	return Interpolate(PrevPos, CurPos, Fraction);
+}
+
 bool CAtomInput::IsValidPredSample(const CGameClient &GameClient, int ClientId, int Tick, float Intra, vec2 *pOutPos) const
 {
 	if(ClientId < 0 || ClientId >= MAX_CLIENTS || Tick <= 0)
@@ -691,7 +716,11 @@ bool CAtomInput::IsValidPredSample(const CGameClient &GameClient, int ClientId, 
 		return false;
 
 	if(pOutPos)
-		*pOutPos = Interpolate(Client.m_aPredPos[(Tick - 1) % 200], Client.m_aPredPos[Tick % 200], Intra);
+	{
+		const vec2 &PrevPos = Client.m_aPredPos[(Tick - 1) % 200];
+		const vec2 &CurPos = Client.m_aPredPos[Tick % 200];
+		*pOutPos = InterpolateWithVel(PrevPos, CurPos, Client.m_aPredVel[(Tick - 1) % 200], Client.m_aPredVel[Tick % 200], Intra);
+	}
 	return true;
 }
 
@@ -800,7 +829,7 @@ vec2 CAtomInput::SamplePos(const CGameClient &GameClient, int ClientId, float Am
 	const int PredTick = GameClient.Client()->PredGameTick(g_Config.m_ClDummy);
 	const auto &Client = GameClient.m_aClients[ClientId];
 
-	vec2 Pos = Interpolate(Client.m_PrevPredicted.m_Pos, Client.m_Predicted.m_Pos, PredIntraTick);
+	vec2 Pos = InterpolateWithVel(Client.m_PrevPredicted.m_Pos, Client.m_Predicted.m_Pos, Client.m_PrevPredicted.m_Vel, Client.m_Predicted.m_Vel, PredIntraTick);
 	const vec2 RegularPos = Client.m_RegularPredicted.m_Pos;
 
 	int FastInputTicks = 0;
@@ -871,7 +900,10 @@ vec2 CAtomInput::FastInputPos(const CGameClient &GameClient, int ClientId) const
 	const float PredIntraTick = GameClient.Client()->PredIntraGameTick(g_Config.m_ClDummy);
 
 	if(AmountMs <= 0.0f)
-		return Interpolate(GameClient.m_aClients[ClientId].m_PrevPredicted.m_Pos, GameClient.m_aClients[ClientId].m_Predicted.m_Pos, PredIntraTick);
+	{
+		const auto &Client = GameClient.m_aClients[ClientId];
+		return InterpolateWithVel(Client.m_PrevPredicted.m_Pos, Client.m_Predicted.m_Pos, Client.m_PrevPredicted.m_Vel, Client.m_Predicted.m_Vel, PredIntraTick);
+	}
 
 	// Safety is intended for the local prediction. For other players the
 	// state-change/overshoot clamp reacts to snapshot jitter and makes them

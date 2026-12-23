@@ -121,6 +121,8 @@
 	{"Hook amount", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputHook, &g_Config.m_BclInputs},
 	{"Hook amount", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputHookAmount, &g_Config.m_BclAtomInputHook},
 	{"Adaptation", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputAdapt, &g_Config.m_BclInputs},
+	{"Turn damping", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputTurnDamp, &g_Config.m_BclInputs},
+	{"Frozen damping", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputFrozenDamp, &g_Config.m_BclInputs},
 	{"Interpolation", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputInterp, &g_Config.m_BclInputs},
 	{"Safety", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputSafe, &g_Config.m_BclInputs},
 	{"Accel damping", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputAccel, &g_Config.m_BclInputs},

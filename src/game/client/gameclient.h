@@ -690,6 +690,7 @@ public:
 		int64_t m_aSmoothStart[2];
 		int64_t m_aSmoothLen[2];
 		vec2 m_aPredPos[200];
+		vec2 m_aPredVel[200]; // bestclient-light
 		int m_aPredTick[200];
 		bool m_SpecCharPresent;
 		vec2 m_SpecChar;

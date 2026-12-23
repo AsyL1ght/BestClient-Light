@@ -2067,7 +2067,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 	else if(InputsMode == BC_INPUTS_ANCIENT)
 		InputsFieldLines = 3.0f;
 	else if(InputsMode == BC_INPUTS_ATOM)
-		InputsFieldLines = g_Config.m_BclAtomInputHook ? 13.0f : 12.0f;
+		InputsFieldLines = g_Config.m_BclAtomInputHook ? 15.0f : 14.0f;
 	const float InputsModeFieldsHeight = InputsFieldLines * (MarginSmall + LineSize);
 	const float InputsExpandedTargetHeight = 2.0f * (MarginSmall + LineSize) + InputsModeFieldsHeight;
 	const float InputsExpandedHeight = BC_MODULE_REVEAL(InputsEnabled, InputsExpandedTargetHeight, Client()->RenderFrameTime());
@@ -2369,23 +2369,31 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputAdapt, &g_Config.m_BclAtomInputAdapt, &Button, BcLocalize("Adaptation"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
 
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputTurnDamp, &g_Config.m_BclAtomInputTurnDamp, &Button, BcLocalize("Turn damping"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputFrozenDamp, &g_Config.m_BclAtomInputFrozenDamp, &Button, BcLocalize("Frozen damping"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Label, &InputsBlock);
 			Ui()->DoLabel(&Label, BcLocalize("Interpolation"), Label.h * CUi::ms_FontmodHeight * 0.8f, TEXTALIGN_ML);
 
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
 			{
-				static CButtonContainer s_aAtomInterpolationButtons[3];
-				static const char *s_apAtomInterpolationNames[] = {"Linear", "Cubic", "Smooth"};
-				static const int s_aAtomInterpolationValues[] = {1, 2, 3};
+				static CButtonContainer s_aAtomInterpolationButtons[4];
+				static const char *s_apAtomInterpolationNames[] = {"Linear", "Cubic", "Smooth", "Hermite"};
+				static const int s_aAtomInterpolationValues[] = {1, 2, 3, 4};
 
 				CUIRect ButtonsRect = Button;
 				const float Spacing = 2.0f;
-				const float InterpolationButtonWidth = (ButtonsRect.w - Spacing * 2.0f) / 3.0f;
-				for(int i = 0; i < 3; ++i)
+				const float InterpolationButtonWidth = (ButtonsRect.w - Spacing * 3.0f) / 4.0f;
+				for(int i = 0; i < 4; ++i)
 				{
 					CUIRect InterpolationButton;
-					if(i < 2)
+					if(i < 3)
 					{
 						ButtonsRect.VSplitLeft(InterpolationButtonWidth, &InterpolationButton, &ButtonsRect);
 						ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
@@ -2397,7 +2405,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 					int Corners = IGraphics::CORNER_NONE;
 					if(i == 0)
 						Corners = IGraphics::CORNER_L;
-					else if(i == 2)
+					else if(i == 3)
 						Corners = IGraphics::CORNER_R;
 
 					if(DoButton_Menu(&s_aAtomInterpolationButtons[i], BcLocalize(s_apAtomInterpolationNames[i]), g_Config.m_BclAtomInputInterp == s_aAtomInterpolationValues[i], &InterpolationButton, BUTTONFLAG_LEFT, nullptr, Corners))
