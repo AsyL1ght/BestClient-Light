@@ -57,6 +57,7 @@ Azure и Ancient.
 
 | Коммит | Что сделано |
 |---|---|
+| `98bc307` | `BclPrediction::RING_SIZE=200`/`Slot(Tick)` для `m_aPredPos/m_aPredVel/m_aPredTick/m_aPreInputs` (заменены все `% 200` в `gameclient.cpp`, `atom_input.cpp`, `fast_practice.cpp`); `SendInput` — `PrepareInputForSend` in-place, убраны копии через `aSendData` и их `mem_copy` |
 | `a143d08` | Диагностика: поля `atom_status` (`m_Hud*`) обновляются на каждом локальном предсказанном тике независимо от `HUD overlay`/`debug`; `RecordPredictionError` копит `error_samples/avg/max` и `LastErrorUnits` независимо от `Error feedback`/`debug` (порог/feedback влияет только на `fb`) |
 | `e3282d8` | Ядро/UI: `CClient::GetInput` — O(1) lookup по `m_aInputLookup` (точный тик) с прежним линейным fallback; lookup обновляется в `SendInput`/сбрасывается в `OnEnterGame`; `INPUT_RING_SIZE=200` вместо магических чисел (включая `NETMSG_INPUTTIMING`); `ConfigStamp(GameClient)` учитывает `m_ClPredictDummy` и `m_ReceivedPreInput`; `DebugOutput` копит статистику и при `debug 0` (логи/event только при `debug > 0`); подписи чекбоксов Light/Atom `Hook amount` → `Hook logic` (слайдер `Hook amount` остался), поиск и переводы ru/zh |
 | `a8401db` | Фиксы: Safety-fade (`m_SafeFade` теперь вес якоря: 0 в покое/растёт `+0.5` на смене, спад `-0.25`/тик; `Anchored = mix(Pos, RegularPos, Fade)`, лимиты `Base → Relaxed` по Fade); `RecordPredictionError` сравнивает `m_aPredPos[Tick % 200]` с подтверждённой позицией (раньше `Cur` дважды → `err=0`); `m_FeedbackDecayTick` в шкале `PredGameTick`; `ResetStats` чистит debug-кэш; удалён мёртвый код (`SelfAmountMs`, `ApplyToRenderedPos`, `m_State`, `m_LastHookTick`, `m_aLastTargetMs`); `CGameClient::HasFastInput()` через `IGameClient` вместо списка режимов в `client.cpp`; один `GetFastInputPos` в `UpdateRenderedCharacters` |
@@ -121,16 +122,17 @@ DDNet отдельно, а продолжать улучшать upstream-фай
   `Get-Process DDNet`. Если игра запущена — exe заблокирован, оставить сборку
   в `build-release\DDNet.exe` и сообщить пользователю.
 - Текущее состояние `D:\SteamLibrary\steamapps\common\best-client-light`
-  (обновлено 2026-12-24 03:43, игра была закрыта): `DDNet.exe` = `a143d08`
-  (статус/телеметрия Atom без debug/feedback, длина 7939584, SHA256
-  `23CB60ADD80D343D46C788F6C926D9538AABEC64F2D7132F4ADFE352EBCAF99B`,
+  (обновлено 2026-12-24 03:50, игра была закрыта): `DDNet.exe` = `98bc307`
+  (кольца предсказания `BclPrediction`, `SendInput` без temp-копии, длина 7939584,
+  SHA256 `0146EA357097DE8A121EB2F57CD09ECEA2F6DA2289E7DA262B1BBEA86589A24D`,
   SHA256 источника и цели совпали). Бэкап перед заменой —
-  `DDNet.exe.bak-20261224-034322` (в нём `e3282d8`, 7939584, SHA256
-  `36F017D3…1BCA92687`); прежние бэкапы: `…bak-20261224-032111` (в нём
-  `a8401db`), `…bak-20261224-030352` (в нём `c4fbf20`), `…bak-20261224-021156`
-  (перед этапом 5), `…bak-20261224-015736` (перед этапом 4),
-  `…bak-20261224-014204` (перед этапом 3), `…bak-20261224-013104` (перед
-  этапом 2), `…bak-20261224-004138` (перед этапом 1).
+  `DDNet.exe.bak-20261224-035006` (в нём `a143d08`, 7939584, SHA256
+  `23CB60AD…EBCAF99B`); прежние бэкапы: `…bak-20261224-034322` (в нём
+  `e3282d8`), `…bak-20261224-032111` (в нём `a8401db`), `…bak-20261224-030352`
+  (в нём `c4fbf20`), `…bak-20261224-021156` (перед этапом 5),
+  `…bak-20261224-015736` (перед этапом 4), `…bak-20261224-014204` (перед
+  этапом 3), `…bak-20261224-013104` (перед этапом 2), `…bak-20261224-004138`
+  (перед этапом 1).
   Файлы переводов в `data\bestclient-light\languages\` в D: обновлены в 03:21
   (бэкапы `*.bak-20261224-032111`, SHA256 совпали; в `russian.txt` и
   `simplified_chinese.txt` добавлена строка `Hook logic`).
@@ -189,7 +191,8 @@ DDNet отдельно, а продолжать улучшать upstream-фай
   - [x] Фиксы `a8401db`: Safety-fade, источник ошибки/шкала feedback, чистка, `HasFastInput`/один `GetFastInputPos`; Debug+Release собраны, код в git (`6bae073` — доки); Release скопирован в D: 2026-12-24 03:03 при закрытой игре (`DDNet.exe.bak-20261224-030352`, SHA256 совпали)
   - [x] `e3282d8`: O(1) `GetInput` + lookup, `INPUT_RING_SIZE`, статистика Atom при `debug 0` (до `a143d08` считалась только при `debug > 0`), `ConfigStamp` (`ClPredictDummy`/`ReceivedPreInput`), подписи `Hook logic` (UI/поиск/ru/zh); Debug+Release собраны; Release скопирован в D: 2026-12-24 03:21 при закрытой игре (`DDNet.exe.bak-20261224-032111`, переводы `*.bak-20261224-032111`, SHA256 совпали)
   - [x] `a143d08`: статус/телеметрия Atom без `debug`/feedback; Debug+Release собраны; Release скопирован в D: 2026-12-24 03:43 при закрытой игре (`DDNet.exe.bak-20261224-034322`, SHA256 совпали; переводы не менялись)
-  - [ ] Ручные проверки `F1–F4`, `G1–G5` и `H1–H2` в игре
+  - [x] `98bc307`: `BclPrediction::RING_SIZE`/`Slot`, `SendInput` без temp-копии; Debug+Release собраны; Release скопирован в D: 2026-12-24 03:50 при закрытой игре (`DDNet.exe.bak-20261224-035006`, SHA256 совпали; переводы не менялись)
+  - [ ] Ручные проверки `F1–F4`, `G1–G5`, `H1–H2` (пользователь: считать работающими без ручного теста) и `I1` (sanitи/регресс ввода)
   - [ ] Следующая задача: дальнейшие безопасные улучшения upstream-файлов в `BestClient-Light` (кольца `200`, `OnPredict`, `SendInput`, см. `docs/08`); отдельный клон официального DDNet не нужен (удалён)
   - Осталось: in-game тесты/регресс (B/C/D/E/F), модульные тесты, `.clang-tidy`, автотест
     на демке (`docs/06`, `docs/08`)

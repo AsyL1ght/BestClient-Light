@@ -10,6 +10,7 @@
 
 | Коммит | Содержание |
 |---|---|
+| `98bc307` | `BclPrediction::RING_SIZE=200`/`Slot(Tick)` в `gameclient.h`; все `% 200` колец предсказания/`m_aPreInputs` заменены в `gameclient.cpp`, `atom_input.cpp`, `fast_practice.cpp`; `SendInput`: `PrepareInputForSend` вызывается in-place над слотом `m_aInputs`, временный `aSendData` и два `mem_copy` удалены |
 | `a143d08` | Наблюдение из игры: `atom_status` показывал `OFF/tick=-1`, а при `feedback 0` — `error_samples=0`. Теперь `m_Hud*` обновляются всегда для локального Atom (не только при HUD/debug), а `RecordPredictionError` считает статистику ошибки и `LastErrorUnits` независимо от debug и `Error feedback` (сила feedback влияет только на `fb`) |
 | `e3282d8` | Оптимизации/чистка: `CClient::GetInput` — O(1) lookup `m_aInputLookup` по точному тику (с валидацией и прежним линейным fallback); lookup обновляется в `SendInput`, сбрасывается в `OnEnterGame`; `INPUT_RING_SIZE=200`; `NETMSG_INPUTTIMING` тоже через lookup; `ConfigStamp(GameClient)` + `m_ClPredictDummy` + `m_ReceivedPreInput`; `DebugOutput` копит статистику при `debug 0` (вывод только при `>0`); подписи чекбоксов Light/Atom `Hook amount` → `Hook logic` (слайдер не тронут), поиск и ru/zh |
 | `a8401db` | Фиксы: Safety-fade инверсия (`m_SafeFade` — вес якоря: 0 в покое, `+0.5` на смене, `-0.25`/тик; `mix(Pos, RegularPos, Fade)`, лимиты `Base → Relaxed` по Fade), источник ошибки feedback (`m_aPredPos[Tick % 200]` вместо `Cur` дважды), шкала `m_FeedbackDecayTick` (`PredGameTick`), `ResetStats` чистит debug-кэш; чистка мёртвого кода и `CGameClient::HasFastInput()` + один `GetFastInputPos` |
@@ -131,6 +132,10 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   бэкап `DDNet.exe.bak-20261224-034322` (в нём `e3282d8`, 7939584, SHA256
   `36F017D3...1BCA92687`), SHA256 источника и цели совпали
   (`23CB60AD...EBCAF99B`), длина 7939584; переводы не менялись.
+- `98bc307` **скопирован 2026-12-24 03:50**, когда игра была закрыта:
+  бэкап `DDNet.exe.bak-20261224-035006` (в нём `a143d08`, 7939584, SHA256
+  `23CB60AD...EBCAF99B`), SHA256 источника и цели совпали
+  (`0146EA35...6589A24D`), длина 7939584; переводы не менялись.
 
 Осталось:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput,
@@ -170,11 +175,14 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - Подписи `Hook logic` (чекбоксы Light/Atom) отделены от слайдера `Hook amount`;
   переводы ru/zh, поиск.
 
+Сделано в `98bc307` (следом за `e3282d8`):
+- `BclPrediction::RING_SIZE`/`Slot()` вместо `% 200` по всем кольцам
+  предсказания и `m_aPreInputs`;
+- `SendInput` — убраны временный `aSendData` и лишние `mem_copy`,
+  `PrepareInputForSend` работает прямо над слотом `m_aInputs`.
+
 Следующие кандидаты (по возрастанию объёма; пока не начаты):
-1. Магическое `200`: кольца `m_aPredPos/m_aPredVel/m_aPredTick`
-   (`gameclient.cpp:3428-3432, 4603-4680`, `fast_practice.cpp:1365`,
-   `atom_input.cpp` `% 200`) → именованные константы/helper `PredSlot(Tick)`.
-2. Диспетчер режимов ввода: 5 развилок в `gameclient.cpp` (`GetInputPrediction`,
+- Диспетчер режимов ввода: 5 развилок в `gameclient.cpp` (`GetInputPrediction`,
    `SnapshotInputData`, `SnapshotApplyOffset`, `SnapshotTryGetPredPos`,
    `GetFastInputPos`, `UpdateRenderedCharacters`); `HasFastInput` уже вынесен
    (`a8401db`); `BclInputs::AnyOthers()/ImmediateOthers()` не знают Atom/Ancient.

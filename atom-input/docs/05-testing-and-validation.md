@@ -192,3 +192,9 @@
 |---|---|---|
 | H1 | `bcl_atom_input_debug 0`, `bcl_atom_input_hud 0`, активный Atom → `atom_status` | `state=CRUISE/TURN/...`, `target/smoothed/raw/tick` актуальные (не `OFF/tick=-1`); при `reset_stats` счётчики обнуляются, следующий `transition` не ложный |
 | H2 | `bcl_atom_input_feedback 0`, `debug 0` → играть/хук/резкий ввод → `atom_status`/`atom_dump`/`stats` | `error_samples` и `avg_error/max_error` растут на реальных расхождениях, `err` в статусе обновляется; `fb=1.00` и поведение ввода как раньше (feedback выключен). С `feedback 100` и `debug 1` `fb` проседает/восстанавливается как в F2–F3 |
+
+## 16. Проверки `98bc307` (кольца предсказания, `SendInput`)
+
+| # | Проверка | Ожидание |
+|---|---|---|
+| I1 | Игра/регресс 9 режимов + Off, движение, dummy, preinput, смена карты/реконнект | Ввод и предсказание без изменений; после смены карты/реконнекта старые слоты `m_aPredPos/m_aPredTick/m_aPreInputs` не читаются; в `SendInput` отправляются те же данные (проверить хуки/огонь/оружие/ dummy), без падений и assert `input size exceeds send buffer` |
