@@ -3,32 +3,34 @@
 Обновлено: 2026-12-24. Ниже журнал по датам: ранние записи (с 2026-12-15)
 оставлены как история; актуальные изменения — в разделе «Актуальное состояние».
 
-## Актуальное состояние (2026-12-24, после этапа 4)
+## Актуальное состояние (2026-12-24, после этапа 5)
 
 Ветка `feature/atom-input` в `C:\Users\AsyL1ght\Documents\BestClient-Light`;
 последние коммиты:
 
 | Коммит | Содержание |
 |---|---|
+| `c4fbf20` | Этап 5: `bcl_atom_input_smooth` (0..100%, 0 = выкл): конверт `m_TurnBlend` с плавным спадом (`0.50-0.34*Smooth`/тик) и импульсами от флипа/резкого ускорения, `STATE_TURN` с масштабом blend, плавный `RECOVER` (`RecoverBlend`), `tb=` в debug, слайдер `State smoothing`, `InputsFieldLines` 20/19, переводы |
 | `142d099` | Этап 4: `bcl_atom_input_dummy_amount` (профиль dummy: своё базовое смещение, `LocalBaseAmountMs`, учёт в `IsActive`/`SelfMaxMs`/`HasFastInput`), `bcl_atom_input_turn_damp_x` (горизонтальный TURN, default 0 = выкл), плавный `m_HookBlend` (вход +0.35/тик, выход -0.18/тик, снэп 0.35), `hb=` в debug, слайдеры `Dummy offset`/`Turn damping X`, `InputsFieldLines` 19/18, переводы |
 | `4cff41b` | Этап 3: замкнутый контур по ошибке предсказания (`bcl_atom_input_feedback`, `RecordPredictionError`, `m_FeedbackFade`, HUD/debug/CSV-телеметрия, слайдер `Error feedback`) |
-| `9ef1d85` | Пресеты Atom `Cautious/Balanced/Aggressive` (9 профильных значений, активный подсвечивается), `InputsFieldLines` 16/15 (потом 17/16, теперь 19/18), переводы пресетов |
+| `9ef1d85` | Пресеты Atom `Cautious/Balanced/Aggressive` (9 профильных значений, активный подсвечивается), `InputsFieldLines` 16/15 (потом 17/16, 19/18, теперь 20/19), переводы пресетов |
 | `b226733` | Этап 2.1: `m_aPredVel[200]` + Hermite (`interp 4`), `TurnDamp`/`FrozenDamp`, UI 4 кнопки/слайдеры, переводы ru/zh |
 | `07f0997` | `str_copy` вместо `str_format` без аргументов (Release `static_assert`) |
 | `e9debb4` | Этап 1: `UpdateAccelFade`, анизотропный клэмп, умные «другие», `bcl_atom_input_preinput`, HUD (`OnRender`), команды `atom_*`, UI/поиск |
 | `23d8ce5` | v2: `m_aCachedAmountMs` на тик+конфиг, `m_SafeFade` вместо снэпа, Debug 0/1/2 |
-| `4af7aaf` | fix вёрстки: `InputsFieldLines` Atom 10/9 (после этапа 1 — 13/12, 2.1 — 15/14, пресеты — 16/15, этап 3 — 17/16, этап 4 — 19/18) |
+| `4af7aaf` | fix вёрстки: `InputsFieldLines` Atom 10/9 (после этапа 1 — 13/12, 2.1 — 15/14, пресеты — 16/15, этап 3 — 17/16, этап 4 — 19/18, этап 5 — 20/19) |
 | `8bfd464` | базовая реализация Atom + интеграция + UI + docs в `atom-input/` |
 | `8553aac` | `CMakeLists.txt`: `synchronization.lib` для Rust std 1.100 + MSVC (без него падала линковка) |
 
-Конфиг (18 переменных): `bcl_atom_input_{amount, dummy_amount, others,
+Конфиг (19 переменных): `bcl_atom_input_{amount, dummy_amount, others,
 others_amount, hook, hook_amount, adapt, turn_damp, turn_damp_x, frozen_damp,
-interp, safe, accel, feedback, preinput, debug, hud}`; из них `amount` (0..100
+smooth, interp, safe, accel, feedback, preinput, debug, hud}`; из них `amount` (0..100
 мс, 0=выкл), `dummy_amount` (0..100 мс, 0=как основной; при `amount=0` и
 `dummy_amount>0` активен только dummy), `turn_damp` (45), `turn_damp_x` (0 =
-горизонтальный TURN выкл), `frozen_damp` (50), `adapt` (0..100%, 100), `accel`
-(0..100%, 60), `feedback` (0..100%, 0 = выкл), `interp` (1..4, 3 = Smooth,
-4 = Hermite), `debug` (0..2), `hud` (0..1), `preinput` (0..1).
+горизонтальный TURN выкл), `frozen_damp` (50), `smooth` (0..100%, 0 = выкл:
+плавные переходы состояний), `adapt` (0..100%, 100), `accel` (0..100%, 60),
+`feedback` (0..100%, 0 = выкл), `interp` (1..4, 3 = Smooth, 4 = Hermite),
+`debug` (0..2), `hud` (0..1), `preinput` (0..1).
 Команды: `atom_status`, `atom_reset_stats`, `atom_dump` → `atom_stats.csv`.
 HUD — `CAtomInput::OnRender`, панель 122×37 в 300-height (только при `hud=1` и
 активном Atom; состояние, полоски target/smoothed, `OK/INVALID/CLAMP`, fade,
@@ -47,6 +49,20 @@ hook). `client.cpp` `HasFastInput` для Atom: `Amount > 0 || DummyAmount > 0`.
 `-0.18/тик` (лимит шага 24 тика), первый тик 0.35/0; `STATE_HOOK_SELF`:
 `mix(MoveBaseMs, HookAmountMs(), hb)`; в `CRUISE` при `hb>0` и включённом hook
 — тот же mix для плавного возврата. Подробно — `13-atom-stage4-dummy-turnx-hook.md`.
+
+Этап 5 (Smooth): при `bcl_atom_input_smooth > 0` в `ComputeTargetMs` до
+выбора состояния вызывается `UpdateTurnBlend` (`AllowTurnImpulse = !InHookState
+&& !Frozen && !Recover`): спад `0.50-0.34*Smooth`/тик (кэп 24 тика), импульс
+флипа `clamp(|Vel|/4,0,1)` (ось по `VerticalDominant`/`HorizontalDominant`,
+иначе `|vy|>|vx|`), импульс ускорения `clamp((Rel-0.30)/0.50,0,1)` при
+`Sharp` (`dot < 0.25*|v||v'|` если `MinSpeed>2`, иначе `dot<0`) и `Rel>0.30`,
+ось по большей `|Δv|`; при коэффициенте оси 0 импульс игнорируется. `STATE_TURN`
+в smooth: `m_TurnBlend > 0.02` и коэффициент оси > 0, цель
+`MoveBaseMs * (1 - Coef*Adapt*tb)`. `STATE_RECOVER`:
+`RawBaseMs * (1 - FrozenDamp*Adapt*RecoverBlend)`, `RecoverBlend =
+clamp(1 - 0.5*(PredTick - m_FrozenUntilTick), 0, 1)`. `tb=` добавлен в debug.
+При `smooth == 0` — поведение этапа 4. Подробно —
+`14-atom-stage5-smooth-states.md`.
 
 Hermite: скорости `CCharacterCore::m_Vel` пишутся в `m_aPredVel[Tick % 200]`
 при каждой записи `m_aPredPos` (5 точек: 3 в `gameclient.cpp`, 2 в
@@ -69,7 +85,7 @@ Tick)`; сравнивается `m_aPredPos[Tick % 200]` (если `m_aPredTick
 `hud_error_units`). См. `12-atom-stage3-error-feedback.md`.
 
 Сборка: `scripts/build-client.ps1` (`-Config Debug|Release`); обе проходят
-после `4cff41b`. `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
+после `c4fbf20`. `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
 `menus_bestclient-light.cpp` проходит; `git diff --check` чистый.
 
 Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
@@ -83,15 +99,20 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - этап 4 (`142d099`) **скопирован 2026-12-24 01:57**, когда игра была закрыта:
   бэкап `DDNet.exe.bak-20261224-015736`, SHA256 совпали
   (`87397FD1...E08FB708`), длина 7936000; файлы переводов в D: тоже обновлены
-  (`*.bak-20261224-015736`).
+  (`*.bak-20261224-015736`);
+- этап 5 (`c4fbf20`) **скопирован 2026-12-24 02:11**, когда игра была закрыта:
+  бэкап `DDNet.exe.bak-20261224-021156`, SHA256 совпали
+  (`2D3D5BE2...073400F6`), длина 7939584; файлы переводов в D: тоже обновлены
+  (`*.bak-20261224-021156`).
 
 Осталось:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput,
   Hermite и Turn/Frozen damping — B1–B8, пресеты; замкнутый контур —
-  C1–C7; dummy/TURN X/плавный hook — D1–D6 в `05-testing-and-validation.md`),
-  регресс 9 режимов + Off, spectate/practice/map change, вёрстка UI на разных
-  масштабах, `.clang-tidy`, модульные тесты.
-- Оставшийся пункт (см. `06`, `13`): автотест-сравнение режимов на записанной
+  C1–C7; dummy/TURN X/плавный hook — D1–D6; плавные состояния — E1–E6 в
+  `05-testing-and-validation.md`), регресс 9 режимов + Off,
+  spectate/practice/map change, вёрстка UI на разных масштабах,
+  `.clang-tidy`, модульные тесты.
+- Оставшийся пункт (см. `06`, `14`): автотест-сравнение режимов на записанной
   демке (метрики скачков/возвратов); телеметрия ошибки уже собирается в
   debug/HUD/`atom_dump`.
 - Документация синхронизирована между `C:\Users\AsyL1ght\Documents\atom-input`
@@ -100,12 +121,12 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - Пользовательский пресет `atom_surprise.cfg` в `%APPDATA%\DDNet` и папке клиента
   и текущие настройки пользователя (35 мс, 35 мс others, hook off, accel 60%,
   feedback 0, adaptation 100%, turn 45, frozen 50, dummy 0, turn X 0,
-  interp Smooth, safety off) — не менять без спроса.
+  smooth 0, interp Smooth, safety off) — не менять без спроса.
 
 ## Итог
 
 > Историческая запись о базовой реализации v1 (2026-12-15). Актуальное
-> состояние и коммиты этапов 1–4 — в разделе «Актуальное состояние» выше.
+> состояние и коммиты этапов 1–5 — в разделе «Актуальное состояние» выше.
 
 Реализация Atom в форке `C:\Users\AsyL1ght\Documents\BestClient-Light` завершена
 (ветка `feature/atom-input`, базовый HEAD `8553aac`). Debug-сборка проходит:

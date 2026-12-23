@@ -40,6 +40,7 @@ Azure и Ancient.
 | [docs/11-atom-stage2.md](docs/11-atom-stage2.md) | Этап 2 (часть 1): Hermite-интерполяция по `m_aPredVel`, отдельные `Turn damp`/`Frozen damp`, пресеты, переводы |
 | [docs/12-atom-stage3-error-feedback.md](docs/12-atom-stage3-error-feedback.md) | Этап 3: замкнутый контур по ошибке предсказания (`bcl_atom_input_feedback`), телеметрия и UI |
 | [docs/13-atom-stage4-dummy-turnx-hook.md](docs/13-atom-stage4-dummy-turnx-hook.md) | Этап 4: dummy-смещение, горизонтальный `TURN`, плавный вход/выход hook-профиля |
+| [docs/14-atom-stage5-smooth-states.md](docs/14-atom-stage5-smooth-states.md) | Этап 5: плавные переходы состояний (`bcl_atom_input_smooth`): конверт `TURN` + импульсы ускорения, плавный `RECOVER` |
 
 ## Рабочее окружение
 
@@ -56,6 +57,7 @@ Azure и Ancient.
 
 | Коммит | Что сделано |
 |---|---|
+| `c4fbf20` | Этап 5: `bcl_atom_input_smooth` (0..100%, 0 = выкл): конверт `m_TurnBlend` с плавным спадом (`0.50 - 0.34*Smooth`/тик) и импульсами от флипа/резкого ускорения, цель `TURN` с масштабом blend, плавный `RECOVER`, `tb=` в debug, слайдер `State smoothing` |
 | `142d099` | Этап 4: `bcl_atom_input_dummy_amount` (профиль dummy), `bcl_atom_input_turn_damp_x` (горизонтальный `TURN`), плавный `m_HookBlend` (вход +0.35/тик, выход -0.18/тик), `hb=` в debug, слайдеры `Dummy offset`/`Turn damping X`, переводы |
 | `4cff41b` | Этап 3: замкнутый контур по ошибке предсказания (`bcl_atom_input_feedback`, `RecordPredictionError`, `m_FeedbackFade`), HUD/debug/CSV-телеметрия, слайдер `Error feedback` |
 | `9ef1d85` | Пресеты Atom `Cautious / Balanced / Aggressive` (ряд кнопок в меню), переводы |
@@ -80,34 +82,36 @@ Azure и Ancient.
   `bcl_atom_input_dummy_amount` (0..100 мс, 0 = как основная; отдельное
   базовое смещение dummy-тии), `bcl_atom_input_turn_damp_x` (0..100%, 0 =
   горизонтальные развороты не вводят состояние `TURN`; при >0 — своё гашение
-  для горизонтального `TURN`).
+  для горизонтального `TURN`), `bcl_atom_input_smooth` (0..100%, по умолчанию
+  0 = выкл; плавный конверт `TURN` с импульсами от флипа/резкого ускорения и
+  плавный возврат из `RECOVER` — см. `docs/14`).
 - Команды: `atom_status`, `atom_reset_stats`, `atom_dump` (`atom_stats.csv` в save).
 - Пресет-сюрприз: `%APPDATA%\DDNet\atom_surprise.cfg` и копия в папке клиента D:.
 
 Что осталось (следующие шаги):
 - Ручные игровые тесты/регресс по `docs/05`: B1–B8 (Hermite/damping/пресеты),
   C1–C7 (error feedback), D1–D6 (dummy offset, TURN X, плавный hook, вёрстка),
-  `fast_practice`, dummy, spectate, смена карты, `m_ReceivedPreInput=false`,
-  регресс 9 режимов + Off.
+  E1–E6 (State smoothing), `fast_practice`, dummy, spectate, смена карты,
+  `m_ReceivedPreInput=false`, регресс 9 режимов + Off.
 - Модульные тесты, `.clang-tidy`; проверить вёрстку меню на разных масштабах UI.
 - Оставшиеся этапы (не начаты): автотест-сравнение режимов на записанной демке
   (телеметрия ошибки уже собирается в debug/HUD/`atom_dump`).
 - Пресеты `Cautious / Balanced / Aggressive` (`9ef1d85`) меняют 9 профильных
   значений (Amount, OthersAmount, Hook, HookAmount, Accel, Adapt, TurnDamp,
-  FrozenDamp, Interp); `Error feedback`, `Dummy offset`, `Turn damping X` и
-  тумблеры не трогают.
+  FrozenDamp, Interp); `Error feedback`, `Dummy offset`, `Turn damping X`,
+  `State smoothing` и тумблеры не трогают.
 
 Важно для продолжения:
 - Игру не убивать/не закрывать; перед копированием Release проверять
   `Get-Process DDNet`. Если игра запущена — exe заблокирован, оставить сборку
   в `build-release\DDNet.exe` и сообщить пользователю.
 - Текущее состояние `D:\SteamLibrary\steamapps\common\best-client-light`:
-  `DDNet.exe` = `142d099` (этап 4, длина 7936000, SHA256
-  `87397FD1…E08FB708`), бэкап `DDNet.exe.bak-20261224-015736`; прежние бэкапы
-  `…bak-20261224-014204` (этап 3), `…bak-20261224-013104` (этап 2),
-  `…bak-20261224-004138` (этап 1). Файлы переводов в
-  `data\bestclient-light\languages\` в D: актуальны (бэкапы
-  `*.bak-20261224-015736`).
+  `DDNet.exe` = `c4fbf20` (этап 5, длина 7939584, SHA256
+  `2D3D5BE2…073400F6`), бэкап `DDNet.exe.bak-20261224-021156`; прежние бэкапы
+  `…bak-20261224-015736` (этап 4), `…bak-20261224-014204` (этап 3),
+  `…bak-20261224-013104` (этап 2), `…bak-20261224-004138` (этап 1). Файлы
+  переводов в `data\bestclient-light\languages\` в D: актуальны (бэкапы
+  `*.bak-20261224-021156`).
 - Настройки пользователя со скриншота (не менять без спроса): 35 мс, 35 мс
   others, hook off, accel 60%, adaptation 100%, turn 45, frozen 50, Smooth,
   safety off, HUD/debug выкл; `bcl_atom_input_feedback` по умолчанию 0 —
@@ -147,9 +151,11 @@ Azure и Ancient.
   - [x] Этап 2: пресеты `Cautious / Balanced / Aggressive` (`docs/11`)
   - [x] Этап 3: замкнутый контур по ошибке предсказания (`docs/12`, коммит `4cff41b`)
   - [x] Этап 4: dummy-смещение, горизонтальный `TURN`, плавный hook-вход (`docs/13`, коммит `142d099`)
+  - [x] Этап 5: плавные переходы состояний и TURN по ускорению (`docs/14`, коммит `c4fbf20`)
   - [x] Release этапа 1 скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`
   - [x] Release этапа 2 (Hermite/damping/пресеты) скопирован в D: (`DDNet.exe.bak-20261224-013104`)
   - [x] Release этапа 3 (`4cff41b`) скопирован в D: (`DDNet.exe.bak-20261224-014204`, SHA256 совпали)
   - [x] Release этапа 4 (`142d099`) скопирован в D: (`DDNet.exe.bak-20261224-015736`, SHA256 совпали)
+  - [x] Release этапа 5 (`c4fbf20`) скопирован в D: (`DDNet.exe.bak-20261224-021156`, SHA256 совпали)
   - Осталось: in-game тесты/регресс, модульные тесты, `.clang-tidy`, автотест
     на демке (`docs/06`, `docs/08`)

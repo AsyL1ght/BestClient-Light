@@ -99,4 +99,6 @@ const float MoveBaseMs = RawBaseMs * AccelFade * FeedbackFade;
 - [x] Профиль dummy (`142d099`), TURN по осям (`142d099`), плавный hook-вход
   (`142d099`) — см. `13-atom-stage4-dummy-turnx-hook.md`.
 - [ ] Ручные проверки `D1–D6` из `05-testing-and-validation.md`.
+- [x] Плавные переходы состояний — этап 5, `c4fbf20`, см.
+  `14-atom-stage5-smooth-states.md`; ручные проверки `E1–E6`.
 - [ ] Модульные тесты, `.clang-tidy`.

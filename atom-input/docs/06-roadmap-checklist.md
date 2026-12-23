@@ -10,7 +10,7 @@
 
 ## Фаза 1. Каркас и конфиг (0.5 дня)
 - [x] `BC_INPUTS_ATOM` в `src/engine/shared/config.h`
-- [x] Переменные `BclAtomInput*` в `config_variables_bestclient-light.h` (сейчас 18: Amount, DummyAmount, Others, OthersAmount, Hook, HookAmount, Adapt, TurnDamp, TurnDampX, FrozenDamp, Interp, Safe, Accel, Feedback, PreInput, Debug, Hud; см. `04`, `11`–`13`)
+- [x] Переменные `BclAtomInput*` в `config_variables_bestclient-light.h` (сейчас 19: Amount, DummyAmount, Others, OthersAmount, Hook, HookAmount, Adapt, TurnDamp, TurnDampX, FrozenDamp, Smooth, Interp, Safe, Accel, Feedback, PreInput, Debug, Hud; см. `04`, `11`–`14`)
 - [x] `atom_input.h` с объявлением класса и структур `CAtomProfile`
 - [x] `atom_input.cpp`: `IsActive`, `Amount`, `Others`, `TickMs`, `SelfTickOffset`,
       `OthersTickOffset`, `Input`, `OnReset`, `ResetActions`
@@ -94,9 +94,12 @@
 - [ ] Ручная проверка этапа 3 в игре (C1–C7 в `05`)
 - [x] Этап 4 (`142d099`): `bcl_atom_input_dummy_amount` (профиль dummy), `bcl_atom_input_turn_damp_x` (горизонтальный TURN), плавный `m_HookBlend` (вход +0.35/тик, выход -0.18/тик), `hb=` в debug, слайдеры `Dummy offset`/`Turn damping X`, `InputsFieldLines` 19/18, переводы; Release скопирован в D: (`DDNet.exe.bak-20261224-015736`)
 - [ ] Ручная проверка этапа 4 в игре (D1–D6 в `05`)
+- [x] Этап 5 (`c4fbf20`): `bcl_atom_input_smooth` (0..100%, 0 = выкл): конверт `m_TurnBlend` с импульсами флипа/ускорения, плавный `RECOVER`, `tb=` в debug, слайдер `State smoothing`, `InputsFieldLines` 20/19, переводы; Release скопирован в D: (`DDNet.exe.bak-20261224-021156`)
+- [ ] Ручная проверка этапа 5 в игре (E1–E6 в `05`)
 
 ## Идеи на после v1 / этапы 2–3 (не начаты)
 - [x] Этап 2: профиль dummy (`142d099`)
 - [x] Этап 2: отдельные профили TURN по горизонтали/вертикали (`142d099`)
 - [x] Этап 2: плавное включение hook-профиля с индивидуальной EMA (`142d099`)
+- [x] Этап 5: плавные переходы состояний (`TURN` blend, `RECOVER`, TURN по ускорению) (`c4fbf20`)
 - [ ] Автотест-сравнение режимов на записанной демке (метрики скачков/возвратов)
