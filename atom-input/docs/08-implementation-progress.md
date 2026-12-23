@@ -145,8 +145,9 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput,
   Hermite и Turn/Frozen damping — B1–B8, пресеты; замкнутый контур —
   C1–C7; dummy/TURN X/плавный hook — D1–D6; плавные состояния — E1–E6; фиксы
-  `a8401db` — F1–F4; `e3282d8` — G1–G5; `a143d08` — H1–H2 в
-  `05-testing-and-validation.md`), регресс 9 режимов + Off,
+  `a8401db` — F1–F4; `e3282d8` — G1–G5; `a143d08` — H1–H2; `98bc307`/`ff21b6c` —
+  I1 в `05-testing-and-validation.md`; пользователь попросил считать проверки
+  выполненными без ручного теста), регресс 9 режимов + Off,
   spectate/practice/map change, вёрстка UI на разных масштабах,
   `.clang-tidy`, модульные тесты.
 - Оставшийся пункт (см. `06`, `14`): автотест-сравнение режимов на записанной
@@ -179,32 +180,36 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - Подписи `Hook logic` (чекбоксы Light/Atom) отделены от слайдера `Hook amount`;
   переводы ru/zh, поиск.
 
-Сделано в `98bc307` (следом за `e3282d8`):
+Сделано в `98bc307` и `ff21b6c` (следом за `e3282d8`):
 - `BclPrediction::RING_SIZE`/`Slot()` вместо `% 200` по всем кольцам
-  предсказания и `m_aPreInputs`;
+  предсказания (`m_aPredPos/m_aPredVel/m_aPredTick`) и `m_aPreInputs` в
+  `gameclient.cpp`, `atom_input.cpp`, `fast_practice.cpp`, `ancient_input.cpp`,
+  `azure_input.cpp`, `cloud_input.cpp`, `light_input.cpp`, `tclient/trails.cpp`;
+  убраны лишние скобки `Slot((X))`.
 - `SendInput` — убраны временный `aSendData` и лишние `mem_copy`,
   `PrepareInputForSend` работает прямо над слотом `m_aInputs`.
 
 Следующие кандидаты (по возрастанию объёма; пока не начаты):
 - Диспетчер режимов ввода: 5 развилок в `gameclient.cpp` (`GetInputPrediction`,
-   `SnapshotInputData`, `SnapshotApplyOffset`, `SnapshotTryGetPredPos`,
-   `GetFastInputPos`, `UpdateRenderedCharacters`); `HasFastInput` уже вынесен
-   (`a8401db`); `BclInputs::AnyOthers()/ImmediateOthers()` не знают Atom/Ancient.
-3. `OnPredict` (`gameclient.cpp:3157+`): цикл `GameTick+1..FinalTickSelf` с
-   `CopyWorld/CopyWorldClean` на каждый репредикт (+до 5 тиков с Atom) — сначала
-   профилировать, затем кэш/переигрывание хвоста.
-4. `SendInput` (`client.cpp:386-453`): лишние `mem_copy` через `aSendData`,
-   поштучная упаковка, dummy-воркэраунд `Force`.
-5. Sub-tick ввод: `ClSubTickAiming`-костыли в `binds.cpp`, `controls.cpp`,
-   `atom_input.cpp`, `ancient/azure/cloud/light_input.cpp` → единая очередь
-   событий ввода с таймстемпами.
-6. `PredictionMargin()` (`client.cpp:5676-5679`) — константа 10 мс + кастомный
-   `TcSmoothPredictionMargin` → адаптивный margin по RTT/jitter (серая зона по
-   влиянию на предсказание).
-8. Правила/лицензии: не добавлять аимбот/автохук/автоматизацию; предсказание —
-   клиентская серая зона (правила конкретных серверов); сохранять notice
-   (DDNet — zlib-подобная, BestClient-Light — MIT); установленный
-   `D:\...\DDraceNetwork\DDNet.exe` не трогать без явной просьбы.
+  `SnapshotInputData`, `SnapshotApplyOffset`, `SnapshotTryGetPredPos`,
+  `GetFastInputPos`, `UpdateRenderedCharacters`); `HasFastInput` уже вынесен
+  (`a8401db`); `BclInputs::AnyOthers()/ImmediateOthers()` не знают Atom/Ancient.
+- `OnPredict` (`gameclient.cpp:3157+`): цикл `GameTick+1..FinalTickSelf` с
+  `CopyWorld/CopyWorldClean` на каждый репредикт (+до 5 тиков с Atom) — сначала
+  профилировать, затем кэш/переигрывание хвоста.
+- `SendInput` — поштучная упаковка в `CMsgPacker`, dummy-воркэраунд `Force`.
+- Sub-tick ввод: `ClSubTickAiming`-костыли в `binds.cpp`, `controls.cpp`,
+  `atom_input.cpp`, `ancient/azure/cloud/light_input.cpp` → единая очередь
+  событий ввода с таймстемпами.
+- `PredictionMargin()` (`client.cpp:5676-5679`) — константа 10 мс + кастомный
+  `TcSmoothPredictionMargin` → адаптивный margin по RTT/jitter (серая зона по
+  влиянию на предсказание).
+- `InputsFieldLines` в `menus_bestclient-light.cpp` (захардкоженные 20/19 для
+  Atom) — при желании вынести в именованные константы/пересчёт.
+- Правила/лицензии: не добавлять аимбот/автохук/автоматизацию; предсказание —
+  клиентская серая зона (правила конкретных серверов); сохранять notice
+  (DDNet — zlib-подобная, BestClient-Light — MIT); установленный
+  `D:\...\DDraceNetwork\DDNet.exe` не трогать без явной просьбы.
 
 ## Итог
 
