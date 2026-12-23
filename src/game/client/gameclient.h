@@ -209,6 +209,15 @@ enum class EClientIdFormat
 	INDENT_FORCE, // for rendering settings preview
 };
 
+// bestclient-light
+// Ring size and slot helper for per-tick prediction history
+// (m_aPredPos/m_aPredVel/m_aPredTick and m_aPreInputs).
+namespace BclPrediction
+{
+	constexpr int RING_SIZE = 200;
+	inline int Slot(int Tick) { return Tick % RING_SIZE; }
+} // namespace BclPrediction
+
 class CGameClient : public IGameClient
 {
 public:
@@ -679,7 +688,7 @@ public:
 		CNetObj_Character m_Snapped;
 		CNetObj_Character m_Evolved;
 
-		CNetMsg_Sv_PreInput m_aPreInputs[200];
+		CNetMsg_Sv_PreInput m_aPreInputs[BclPrediction::RING_SIZE];
 
 		// rendered characters
 		CNetObj_Character m_RenderCur;
@@ -689,9 +698,9 @@ public:
 		bool m_IsPredictedLocal;
 		int64_t m_aSmoothStart[2];
 		int64_t m_aSmoothLen[2];
-		vec2 m_aPredPos[200];
-		vec2 m_aPredVel[200]; // bestclient-light
-		int m_aPredTick[200];
+		vec2 m_aPredPos[BclPrediction::RING_SIZE];
+		vec2 m_aPredVel[BclPrediction::RING_SIZE]; // bestclient-light
+		int m_aPredTick[BclPrediction::RING_SIZE];
 		bool m_SpecCharPresent;
 		vec2 m_SpecChar;
 

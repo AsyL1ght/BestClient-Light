@@ -409,13 +409,9 @@ void CClient::SendInput()
 		{
 			const int RingSlot = m_aCurrentInput[i];
 			const int InputTick = m_aPredTick[g_Config.m_ClDummy];
-			// bestclient-light
-			int aSendData[MAX_INPUT_SIZE];
-			dbg_assert(Size <= (int)sizeof(aSendData), "input size exceeds send buffer");
-			mem_copy(aSendData, m_aInputs[i][RingSlot].m_aData, (size_t)Size);
-			GameClient()->PrepareInputForSend(aSendData, Size, Dummy);
-			mem_copy(m_aInputs[i][RingSlot].m_aData, aSendData, (size_t)Size);
-			// bestclient-light
+			// bestclient-light: PrepareInputForSend works in place, no temp copy.
+			dbg_assert(Size <= (int)sizeof(m_aInputs[i][RingSlot].m_aData), "input size exceeds send buffer");
+			GameClient()->PrepareInputForSend(m_aInputs[i][RingSlot].m_aData, Size, Dummy);
 
 			// pack input
 			CMsgPacker Msg(NETMSG_INPUT, true);
@@ -449,12 +445,12 @@ void CClient::SendInput()
 				static const int FlagsOffset = offsetof(CNetObj_PlayerInput, m_PlayerFlags) / sizeof(int);
 				if(k == FlagsOffset && IsSixup())
 				{
-					int PlayerFlags = aSendData[k];
+					int PlayerFlags = m_aInputs[i][RingSlot].m_aData[k];
 					Msg.AddInt(PlayerFlags_SixToSeven(PlayerFlags));
 				}
 				else
 				{
-					Msg.AddInt(aSendData[k]);
+					Msg.AddInt(m_aInputs[i][RingSlot].m_aData[k]);
 				}
 			}
 

@@ -777,14 +777,14 @@ bool CAtomInput::IsValidPredSample(const CGameClient &GameClient, int ClientId, 
 		return false;
 
 	const auto &Client = GameClient.m_aClients[ClientId];
-	if(Client.m_aPredTick[(Tick - 1) % 200] != Tick - 1 || Client.m_aPredTick[Tick % 200] != Tick)
+	if(Client.m_aPredTick[BclPrediction::Slot((Tick - 1))] != Tick - 1 || Client.m_aPredTick[BclPrediction::Slot(Tick)] != Tick)
 		return false;
 
 	if(pOutPos)
 	{
-		const vec2 &PrevPos = Client.m_aPredPos[(Tick - 1) % 200];
-		const vec2 &CurPos = Client.m_aPredPos[Tick % 200];
-		*pOutPos = InterpolateWithVel(PrevPos, CurPos, Client.m_aPredVel[(Tick - 1) % 200], Client.m_aPredVel[Tick % 200], Intra);
+		const vec2 &PrevPos = Client.m_aPredPos[BclPrediction::Slot((Tick - 1))];
+		const vec2 &CurPos = Client.m_aPredPos[BclPrediction::Slot(Tick)];
+		*pOutPos = InterpolateWithVel(PrevPos, CurPos, Client.m_aPredVel[BclPrediction::Slot((Tick - 1))], Client.m_aPredVel[BclPrediction::Slot(Tick)], Intra);
 	}
 	return true;
 }
@@ -1018,7 +1018,7 @@ void CAtomInput::RecordPredictionError(const CGameClient &GameClient, int Client
 	// Only compare positions that actually belong to the confirmed tick;
 	// otherwise stale buffer slots from before a teleport or reconnect could
 	// look like prediction errors.
-	if(GameClient.m_aClients[ClientId].m_aPredTick[Tick % 200] != Tick)
+	if(GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick)] != Tick)
 		return;
 
 	const float Error = distance(PredictedPos, ActualPos);
