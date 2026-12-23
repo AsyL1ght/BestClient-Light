@@ -211,6 +211,113 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   (DDNet — zlib-подобная, BestClient-Light — MIT); установленный
   `D:\...\DDraceNetwork\DDNet.exe` не трогать без явной просьбы.
 
+## План оптимизаций FPS и сети (интернет) — 2026-12-24 (к выполнению)
+
+Цель: снизить стоимость кадра (CPU/GPU, стабильность frame time → FPS) и
+сетевые задержки/потери (интернет), не меняя протокол, поведение ввода,
+пользовательские настройки и значения по умолчанию (любые новые опции:
+`0` = как сейчас). Серые зоны (предсказание/сглаживание) — только с явной
+опцией и без автоматизации. Каждый пункт — отдельный коммит с замерами до/после.
+
+### 0. База и измерения (до правок)
+- FPS: `debug 1` даёт `[FRAME] avg: Update/Render/Swap (FPS)` каждые 120 кадров
+  (`client.cpp:3660-3680`) и `COMPONENT BREAKDOWN` топ-10 компонентов по
+  `Render/Update` (`gameclient.cpp:989-1010`); плюс `cl_showfps 1`,
+  `dbg_graphs 1`; замеры frame time (avg/p99) на записанной демке. Результаты — в
+  `05-testing-and-validation.md`.
+- Сеть: временная/постоянная диагностика `bcl_net_stats` (ping/jitter из
+  `m_aInputtimeMarginGraphs`/`m_aGametimeMarginGraphs`, байты/пакеты/с, resend,
+  потери); команду добавить в клиент (read-only, без влияния на ввод).
+- Приборная база уже есть (`m_aCompTiming`, `m_ClientPerfFrames`), новых
+  тяжёлых профилировщиков не добавлять.
+
+### A. FPS (по ожидаемому эффекту)
+- **A1. Кэш текста UI (CPU+GPU, низкий риск, наибольший эффект).** Сейчас
+  `ITextRender::Text()` = `TextEx` с `TEXT_RENDER_FLAG_ONE_TIME_USE`: каждый
+  вызов каждый кадр создаёт временный контейнер, грузит его в GPU
+  (`UploadTextContainer` → `CreateBufferObject(ONE_TIME_USE)`) и удаляет
+  (`text.cpp:1492-1500,1584-1602,2265-2275`). Горячие вызовы на кадр:
+  `hud.cpp` (42), `statboard.cpp` (13), `tclient/statusbar.cpp` (10),
+  `debughud.cpp` (7), `bestclient-light/minimap.cpp` (7), `spectator.cpp` (6),
+  `bestclient-light/music_player.cpp` (6), `bestclient-light/activity_hud.cpp`
+  (4), `bestclient-light/atom_input.cpp` (4), `console.cpp` (4),
+  `scoreboard.cpp` (3), `bestclient-light/finish_prediction.cpp` (3).
+  План: кэшируемые `CreateTextContainer`/`RenderTextContainer` с ключом
+  (текст+размер+шрифт+флаги+цвет) и пересборкой только при изменении; для
+  часто меняющихся чисел (FPS/ping/таймеры) — throttling обновления или
+  перерисовка символов; HUD/Atom только отображение, на ввод не влияет.
+- **A2. Аллокации в рендер-пути (CPU, низкий риск).**
+  `render_layer.cpp:404-425` — `std::vector<char*> vpIndexOffsets` и
+  `std::vector<unsigned int> vDrawCounts` на каждый кадр для частично видимого
+  тайл-слоя → переиспользуемые scratch-буферы (clear + reserve);
+  `players.cpp:279,455` — векторы сегментов hook-коллизии на игрока/кадр →
+  scratch-буферы; вычистить `std::vector`/`std::string`/`str_format` из
+  per-frame `OnRender` (в т.ч. `nameplates.cpp:99,853` — только при изменениях).
+- **A3. Кулл невидимого (CPU+GPU, низкий риск).** Расширить существующий
+  FPS-fog-кулл (`m_Optimizer.CullMapTiles/FogHalfW/FogHalfH`,
+  `maplayers.cpp:68-71`, `render_layer.cpp:350`) на остальные рендер-циклы:
+  пикапы/лазеры/снаряды (`items.cpp`), партиклы, пузыри чата, хвосты, никнеймы
+  за пределами `CScreenRect`+`ScreenRect` (AABB-отсев); активен только при
+  `bcl_optimizer_fps_*` (дефолт 0 не менять).
+- **A4. Vulkan/командный буфер (GPU/CPU).** `backend_vulkan.cpp:3476`
+  (`vkCmdBindPipeline` на каждый draw) — кэш последнего pipeline/дескрипторов/
+  vertex buffer в command-листе, пропуск дублей; проверить `vkMapMemory`/
+  staging на кадр (`backend_vulkan.cpp:1758+`) и update дескрипторов (~7752);
+  разобрать `vulkan present result=-1000001004` (`VK_ERROR_OUT_OF_DATE_KHR`,
+  `backend_vulkan.cpp:2471-2477`, `CheckVulkanCriticalError` 1282) — найти
+  триггер (fullscreen/alt-tab/размер) и убрать лишние recreate/хич.
+- **A5. `OnPredict` и репредикт (CPU, после профилирования).**
+  `gameclient.cpp:3157+`, `CopyWorld/CopyWorldClean` на каждый репредикт
+  (с Atom до +5 тиков): замерить топ компонентов; затем кэш базового мира /
+  переигрывание только хвоста — без изменения симуляции.
+- **A6. Остальное по профилю:** диспетчер режимов ввода, `SendInput`
+  (уже без temp-копии; см. выше), `InputsFieldLines` (`menus_bestclient-light.cpp`).
+
+### B. Сеть («интернет»)
+- **B1. Буферы UDP-сокета (просто, безопасно).** `net_udp_create`
+  (`src/base/net.cpp:913+`) ставит `SO_BROADCAST`, `IP_TOS=0xB8`,
+  `IPV6_TCLASS`, non-blocking, но НЕ `SO_RCVBUF/SO_SNDBUF` (в `net.cpp`
+  их нет вообще). Добавить увеличенные буферы (напр. 1–4 МБ, с fallback и
+  логом только при ошибке) — меньше дропов снапшотов при микрофризах/джиттере;
+  протокол не меняется.
+- **B2. Адаптивный `PredictionMargin` (серая зона, default 0).** Сейчас
+  `PredictionMargin()` = `cl_prediction_margin` или 10 мс (`client.cpp:5702-5704`),
+  `m_PredictedTime` использует это (`client.cpp:424-426,2238-2239,2459`);
+  `automargin.cpp` (`bcl_auto_margin`) раз в 0.5 с меняет глобальный
+  `g_Config.m_ClPredictionMargin` только по ping/jitter, без потерь/resend.
+  Сделать per-connection margin по RTT+jitter+resend/loss с гистерезисом и
+  clamp 9..300 (в `m_aInputs[Conn][slot].m_PredictionMargin`/`CSmoothTime`),
+  опция `bcl_net_adaptive_margin` (0 = выкл).
+- **B3. Приём снапшотов (CPU/аллокации/латентность).** `ProcessServerPacket`
+  (`client.cpp:1729+`): на каждый снапшот на стеке `CSnapshotDeltaBuffer
+  TmpBuffer2` (128 КБ) + `CSnapshotBuffer TmpBuffer3` (64 КБ) + `AltSnapBuffer`
+  (64 КБ), для sixup ещё `TmpTransSnapBuffer` 64 КБ с лишним `mem_copy`
+  (`~2396-2405`); вынести в persistent-поля по Conn, для sixup переводить без
+  лишнего копирования; проверить `CSnapshotBuilder`/`SnapshotStorage`
+  (malloc на снапшот, `snapshot.cpp:686-696`) — пул/резерв.
+- **B4. Отправка ввода.** `SendInput` (`client.cpp:390-470`): `OnSnapInput` →
+  `PrepareInputForSend` in-place → `CMsgPacker` → `SendMsg` → `RepackMsg`
+  (вторая упаковка) → `QueueChunkEx` (`network_conn.cpp:143+`). Для не-sixup
+  собирать сообщение сразу в chunk-buffer одним проходом (fast-path в
+  `SendMsg`), протокол и содержимое не менять; dummy-воркэраунд `Force`.
+- **B5. Ожидание цикла (латентность).** `CClient::Run` (`client.cpp:3699-3723`):
+  `net_socket_read_wait` (select с шагом `WaitTime/2`, `net.cpp:736+`) и
+  `sleep_for`; на Windows проверить точность таймера (SDL/winmm) и уменьшить
+  overshoot ожидания перед deadline; замерить input-to-send задержку.
+- **B6. Телеметрия.** `bcl_net_stats` (см. 0) и `dbg_graphs`; трафик клиент→сервер
+  уже минимальный (~50 Гц input); сжатие/`Compress` в протоколе не менять.
+- **Не делать:** менять протокол/частоту тиков, отключать проверки/валидацию,
+  ослаблять отправку input в ущерб корректности, автоматизацию/аимбот/автохук.
+
+### Порядок работ и проверка
+1. Установить `ff21b6c` в D: (когда игра закрыта, с бэкапом и SHA256).
+2. Измерения (0) → A1 → A2 → A3 → B1 → B2 → B3 → B4 → B5 → A4 → A5 → A6.
+3. Каждый шаг: Debug+Release собираются; `clang-format --dry-run --Werror` для
+   `atom_input.h/.cpp`, `menus_bestclient-light.cpp`; `git diff --check`;
+   замеры до/после — в `docs/05` (раздел J: J1 — FPS/демка, J2 — сеть/пинг,
+   J3 — регресс ввода/9 режимов+Off); Release в D: — только при закрытой игре
+   с `DDNet.exe.bak-<stamp>` и сверкой SHA256.
+
 ## Итог
 
 > Историческая запись о базовой реализации v1 (2026-12-15). Актуальное

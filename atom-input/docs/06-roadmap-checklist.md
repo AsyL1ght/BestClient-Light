@@ -114,4 +114,17 @@
 - [x] `ff21b6c`: `BclPrediction::Slot()` в `ancient/azure/cloud/light_input.cpp` и `tclient/trails.cpp`, чистка `Slot((X))`; Debug+Release собраны; Release в D: **НЕ скопирован** на момент записи (игра запущена PID 25380; `build-release\DDNet.exe` 7939584, SHA256 `F39AC4B4…0E79B011`)
 - [ ] Диспетчер режимов ввода в `CGameClient`/`IGameClient` (`HasFastInput`, `GetInputPrediction`, `SnapshotInputData`, `SnapshotApplyOffset`, `SnapshotTryGetPredPos`, `GetFastInputPos`) вместо ветвлений по 10 режимам; `BclInputs::AnyOthers()/ImmediateOthers()` не знают Atom/Ancient
 - [ ] Средне/крупно (по результатам профилирования): `OnPredict` — цикл `GameTick+1..FinalTickSelf` с `CopyWorld/CopyWorldClean` на каждый репредикт (кэш/переигрывание хвоста); `SendInput` — убрать лишние копии через `aSendData` и поштучную упаковку; единая очередь sub-tick ввода с таймстемпами вместо `ClSubTickAiming`-костылей в каждом режиме; адаптивный `PredictionMargin()` (сейчас константа 10, `client.cpp:5676-5679`)
+- [ ] План оптимизаций FPS и сети (подробно: `08`, раздел «План оптимизаций FPS и сети»; каждый пункт — отдельный коммит с замерами до/после):
+  - [ ] База: `debug 1` → `[FRAME]`/`COMPONENT BREAKDOWN` на демке; команда `bcl_net_stats` (ping/jitter/байты/resend)
+  - [ ] A1: кэш текста UI вместо `TextEx` ONE_TIME_USE на каждый вызов (`hud.cpp` 42, `statboard.cpp` 13, `statusbar.cpp` 10, ...)
+  - [ ] A2: scratch-буферы в рендер-пути (`render_layer.cpp:404-425`, `players.cpp:279,455`), без per-frame аллокаций
+  - [ ] A3: кулл невидимого по FPS-fog (items/particles/chat/trails/nameplates; только при `bcl_optimizer_fps_*`)
+  - [ ] A4: Vulkan — кэш pipeline/descriptor/vertex buffer, разбор `present=-1000001004` (`OUT_OF_DATE`)
+  - [ ] A5: `OnPredict`/репредикт — кэш/переигрывание хвоста после профилирования
+  - [ ] B1: `SO_RCVBUF/SO_SNDBUF` в `net_udp_create` (`net.cpp:913+`)
+  - [ ] B2: адаптивный `PredictionMargin` по RTT+jitter+resend (серая зона; опция default 0)
+  - [ ] B3: снапшот-буферы со стека в поля Conn, пул `CSnapshotBuilder`/`SnapshotStorage`
+  - [ ] B4: `SendInput` fast-path без двойной упаковки `CMsgPacker`+`RepackMsg`
+  - [ ] B5: ожидание цикла (`client.cpp:3699-3723`), точность таймера/overshoot
+  - [ ] J1–J3 в `05`: замеры FPS/демки, сети/пинга, регресс ввода и 9 режимов+Off
 - [ ] Ограничения: не добавлять в официальный клиент аимбот/автохук/автоматизацию (бан по правилам DDNet); предсказание/сглаживание — клиентская серая зона, проверять правила серверов; сохранять лицензионные notice (DDNet — zlib-подобная, BestClient-Light — MIT); не трогать установленный `D:\...\DDraceNetwork\DDNet.exe` без явной просьбы; отдельный клон официального DDNet не нужен (созданный `Documents\ddnet-official` удалён 2026-12-24) — работаем с upstream-файлами внутри `BestClient-Light`.
