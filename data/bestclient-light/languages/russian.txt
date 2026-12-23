@@ -1807,6 +1807,10 @@ Prediction offset
 == Смещение предсказания
 
 [BestClient Light]
+Dummy offset
+== Смещение дамми
+
+[BestClient Light]
 Others offset
 == Смещение для других
 
@@ -1829,6 +1833,10 @@ Error feedback
 [BestClient Light]
 Turn damping
 == Гашение разворота
+
+[BestClient Light]
+Turn damping X
+== Гашение разворота по X
 
 [BestClient Light]
 Frozen damping

@@ -29,7 +29,7 @@ CAtomInput::CAtomInput()
 
 bool CAtomInput::IsActive() const
 {
-	return g_Config.m_BclInputs == BC_INPUTS_ATOM && Amount() > 0.0f;
+	return g_Config.m_BclInputs == BC_INPUTS_ATOM && (Amount() > 0.0f || g_Config.m_BclAtomInputDummyAmount > 0);
 }
 
 float CAtomInput::Amount() const
@@ -70,12 +70,14 @@ uint64_t CAtomInput::ConfigStamp() const
 	};
 	Mix((uint64_t)g_Config.m_BclInputs);
 	Mix((uint64_t)g_Config.m_BclAtomInputAmount);
+	Mix((uint64_t)g_Config.m_BclAtomInputDummyAmount);
 	Mix((uint64_t)g_Config.m_BclAtomInputOthers);
 	Mix((uint64_t)g_Config.m_BclAtomInputOthersAmount);
 	Mix((uint64_t)g_Config.m_BclAtomInputHook);
 	Mix((uint64_t)g_Config.m_BclAtomInputHookAmount);
 	Mix((uint64_t)g_Config.m_BclAtomInputAdapt);
 	Mix((uint64_t)g_Config.m_BclAtomInputTurnDamp);
+	Mix((uint64_t)g_Config.m_BclAtomInputTurnDampX);
 	Mix((uint64_t)g_Config.m_BclAtomInputFrozenDamp);
 	Mix((uint64_t)g_Config.m_BclAtomInputInterp);
 	Mix((uint64_t)g_Config.m_BclAtomInputSafe);
@@ -120,9 +122,20 @@ float CAtomInput::HookAmountMs() const
 	return std::clamp((float)g_Config.m_BclAtomInputHookAmount, 1.0f, 100.0f);
 }
 
+float CAtomInput::LocalBaseAmountMs(const CGameClient &GameClient, int ClientId) const
+{
+	if(ClientId >= 0 && ClientId == GameClient.m_aLocalIds[1])
+	{
+		const float DummyMs = std::clamp((float)g_Config.m_BclAtomInputDummyAmount, 0.0f, 100.0f);
+		if(DummyMs > 0.0f)
+			return DummyMs;
+	}
+	return Amount();
+}
+
 float CAtomInput::SelfMaxMs() const
 {
-	float MaxMs = Amount();
+	float MaxMs = std::max(Amount(), std::clamp((float)g_Config.m_BclAtomInputDummyAmount, 0.0f, 100.0f));
 	if(g_Config.m_BclAtomInputHook)
 		MaxMs = std::max(MaxMs, HookAmountMs());
 	return MaxMs;
@@ -444,7 +457,9 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 	const bool HookEnabled = g_Config.m_BclAtomInputHook != 0;
 	const bool Frozen = IsFrozenClient(GameClient, ClientId);
 	const float TurnDamp = std::clamp(g_Config.m_BclAtomInputTurnDamp / 100.0f, 0.0f, 1.0f);
+	const float TurnDampX = std::clamp(g_Config.m_BclAtomInputTurnDampX / 100.0f, 0.0f, 1.0f);
 	const float FrozenDamp = std::clamp(g_Config.m_BclAtomInputFrozenDamp / 100.0f, 0.0f, 1.0f);
+	bool VerticalDominant = false;
 
 	if(Local && Conn >= 0)
 	{
@@ -486,7 +501,8 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 
 		const bool RecentFlip = Profile.m_LastFlipTick >= 0 && (PredTick - Profile.m_LastFlipTick) <= 1;
 		const vec2 Vel = GameClient.m_aClients[ClientId].m_Predicted.m_Vel;
-		const bool VerticalDominant = absolute(Vel.y) > std::max(1.75f, absolute(Vel.x) + 0.5f);
+		VerticalDominant = absolute(Vel.y) > std::max(1.75f, absolute(Vel.x) + 0.5f);
+		const bool HorizontalDominant = absolute(Vel.x) > std::max(1.75f, absolute(Vel.y) + 0.5f);
 		const bool Recover = !Frozen && Profile.m_WasFrozen && Profile.m_FrozenUntilTick >= 0 &&
 				     (PredTick - Profile.m_FrozenUntilTick) <= 2;
 
@@ -496,10 +512,11 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 			StateOut = STATE_FROZEN;
 		else if(Recover)
 			StateOut = STATE_RECOVER;
-		else if(RecentFlip && VerticalDominant)
+		else if(RecentFlip && (VerticalDominant || (HorizontalDominant && TurnDampX > 0.0f)))
 			StateOut = STATE_TURN;
 		else
 			StateOut = STATE_CRUISE;
+		UpdateHookBlend(Profile, PredTick, StateOut == STATE_HOOK_SELF);
 	}
 	else
 	{
@@ -513,7 +530,7 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 
 	if(Local)
 	{
-		const float RawBaseMs = Amount();
+		const float RawBaseMs = LocalBaseAmountMs(GameClient, ClientId);
 		if(RawBaseMs <= 0.0f)
 		{
 			StateOut = STATE_OFF;
@@ -522,19 +539,24 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 		const float AccelFade = Conn >= 0 ? std::clamp(m_aProfile[Conn].m_AccelFade, 0.0f, 1.0f) : 1.0f;
 		const float FeedbackFade = Conn >= 0 ? std::clamp(m_aProfile[Conn].m_FeedbackFade, 0.35f, 1.0f) : 1.0f;
 		const float MoveBaseMs = RawBaseMs * AccelFade * FeedbackFade;
+		const float HookBlend = HookEnabled && Conn >= 0 ? std::clamp(m_aProfile[Conn].m_HookBlend, 0.0f, 1.0f) : 0.0f;
 
 		switch(StateOut)
 		{
 		case STATE_HOOK_SELF:
-			return HookAmountMs();
+			return mix(MoveBaseMs, HookAmountMs(), HookBlend);
 		case STATE_FROZEN:
 			return RawBaseMs * (1.0f - FrozenDamp * Adaptation());
 		case STATE_TURN:
-			return MoveBaseMs * (1.0f - TurnDamp * Adaptation());
+			return MoveBaseMs * (1.0f - (VerticalDominant ? TurnDamp : TurnDampX) * Adaptation());
 		case STATE_RECOVER:
 			return RawBaseMs;
 		case STATE_CRUISE:
 		default:
+			// Keep easing back from the hook amount for a few ticks after the
+			// hook state ends instead of snapping straight to the cruise target.
+			if(HookBlend > 0.0f)
+				return mix(MoveBaseMs, HookAmountMs(), HookBlend);
 			return MoveBaseMs;
 		}
 	}
@@ -854,6 +876,27 @@ void CAtomInput::UpdateFeedbackFade(CAtomProfile &Profile, int PredTick) const
 	Profile.m_FeedbackDecayTick = PredTick;
 }
 
+void CAtomInput::UpdateHookBlend(CAtomProfile &Profile, int PredTick, bool InHook) const
+{
+	if(Profile.m_HookBlendTick == PredTick)
+		return;
+	if(Profile.m_HookBlendTick < 0 || Profile.m_HookBlendTick > PredTick)
+	{
+		Profile.m_HookBlend = InHook ? 0.35f : 0.0f;
+		Profile.m_HookBlendTick = PredTick;
+		return;
+	}
+	// Ramp into the hook profile over ~3 predicted ticks and release it over
+	// ~5-6 when the hook state ends. Missed ticks are capped so a long stall
+	// does not turn the ramp into an instant snap.
+	const int Delta = std::min(PredTick - Profile.m_HookBlendTick, 24);
+	if(InHook)
+		Profile.m_HookBlend = std::min(1.0f, Profile.m_HookBlend + 0.35f * (float)Delta);
+	else
+		Profile.m_HookBlend = std::max(0.0f, Profile.m_HookBlend - 0.18f * (float)Delta);
+	Profile.m_HookBlendTick = PredTick;
+}
+
 void CAtomInput::RecordPredictionError(const CGameClient &GameClient, int ClientId, vec2 PredictedPos, vec2 ActualPos, int Tick) const
 {
 	if(!IsActive() || g_Config.m_BclAtomInputFeedback <= 0)
@@ -1090,7 +1133,7 @@ const char *CAtomInput::StateReason(int State)
 	{
 	case STATE_OFF: return "OFF";
 	case STATE_CRUISE: return "CRUISE";
-	case STATE_TURN: return "FLIP_VERTICAL";
+	case STATE_TURN: return "FLIP";
 	case STATE_HOOK_SELF: return "HOOK_SELF";
 	case STATE_HOOK_LINKED: return "HOOK_LINKED";
 	case STATE_FROZEN: return "FROZEN";
@@ -1167,11 +1210,12 @@ void CAtomInput::DebugOutput(const CGameClient &GameClient, int ClientId, int St
 					       0.0f;
 	const float InvalidPct = m_DebugTicks > 0 ? 100.0f * (float)m_DebugInvalidSamples / (float)m_DebugTicks : 0.0f;
 
-	dbg_msg("atom", "self: state=%s reason=%s target=%.1f raw=%.1f smoothed=%.1f clamp=%d horizon=%.1f fade=%.2f accel=%.2f fb=%.2f err=%.1f tick=%d dir=%d flip=%d hook=%d valid=%d",
+	dbg_msg("atom", "self: state=%s reason=%s target=%.1f raw=%.1f smoothed=%.1f clamp=%d horizon=%.1f fade=%.2f accel=%.2f fb=%.2f err=%.1f tick=%d dir=%d flip=%d hook=%d hb=%.2f valid=%d",
 		StateName(State), StateReason(State), TargetMs, RawTargetMs, SmoothedMs, Clamped ? 1 : 0, MaxAvailableMs,
 		std::clamp(m_aProfile[Conn].m_SafeFade, 0.0f, 1.0f), std::clamp(m_aProfile[Conn].m_AccelFade, 0.0f, 1.0f),
 		std::clamp(m_aProfile[Conn].m_FeedbackFade, 0.35f, 1.0f), m_aProfile[Conn].m_LastErrorUnits,
-		PredTick, m_aProfile[Conn].m_LastDirection, m_aProfile[Conn].m_LastFlipTick, m_aProfile[Conn].m_HookLatched ? 1 : 0, Valid ? 1 : 0);
+		PredTick, m_aProfile[Conn].m_LastDirection, m_aProfile[Conn].m_LastFlipTick, m_aProfile[Conn].m_HookLatched ? 1 : 0,
+		std::clamp(m_aProfile[Conn].m_HookBlend, 0.0f, 1.0f), Valid ? 1 : 0);
 	dbg_msg("atom", "stats: ticks=%d invalid=%d invalid_pct=%.1f transitions=%d clamped=%d avg_smoothed=%.1f frozen_ticks=%d turn_ticks=%d hook_ticks=%d error_samples=%d avg_error=%.1f max_error=%.1f",
 		m_DebugTicks, m_DebugInvalidSamples, InvalidPct, m_DebugTransitions, m_DebugClampTicks, AvgMs,
 		m_DebugStateTicks[STATE_FROZEN], m_DebugStateTicks[STATE_TURN],

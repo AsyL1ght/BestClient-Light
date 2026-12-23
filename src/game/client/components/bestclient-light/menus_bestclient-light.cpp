@@ -2125,7 +2125,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 	else if(InputsMode == BC_INPUTS_ANCIENT)
 		InputsFieldLines = 3.0f;
 	else if(InputsMode == BC_INPUTS_ATOM)
-		InputsFieldLines = g_Config.m_BclAtomInputHook ? 17.0f : 16.0f;
+		InputsFieldLines = g_Config.m_BclAtomInputHook ? 19.0f : 18.0f;
 	const float InputsModeFieldsHeight = InputsFieldLines * (MarginSmall + LineSize);
 	const float InputsExpandedTargetHeight = 2.0f * (MarginSmall + LineSize) + InputsModeFieldsHeight;
 	const float InputsExpandedHeight = BC_MODULE_REVEAL(InputsEnabled, InputsExpandedTargetHeight, Client()->RenderFrameTime());
@@ -2425,6 +2425,10 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			DoSliderWithScaledValue(&g_Config.m_BclAtomInputDummyAmount, &g_Config.m_BclAtomInputDummyAmount, &Button, BcLocalize("Dummy offset"), 0, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
 			DoSliderWithScaledValue(&g_Config.m_BclAtomInputOthersAmount, &g_Config.m_BclAtomInputOthersAmount, &Button, BcLocalize("Others offset"), 0, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
 
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
@@ -2463,6 +2467,10 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
 			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputTurnDamp, &g_Config.m_BclAtomInputTurnDamp, &Button, BcLocalize("Turn damping"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputTurnDampX, &g_Config.m_BclAtomInputTurnDampX, &Button, BcLocalize("Turn damping X"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
 
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);

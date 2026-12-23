@@ -1635,6 +1635,10 @@ Prediction offset
 == 预测偏移
 
 [BestClient Light]
+Dummy offset
+== 假人偏移
+
+[BestClient Light]
 Others offset
 == 其他玩家偏移
 
@@ -1657,6 +1661,10 @@ Error feedback
 [BestClient Light]
 Turn damping
 == 转向抑制
+
+[BestClient Light]
+Turn damping X
+== X 轴转向抑制
 
 [BestClient Light]
 Frozen damping

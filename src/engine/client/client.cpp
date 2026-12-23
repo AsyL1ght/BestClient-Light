@@ -3082,7 +3082,7 @@ void CClient::Update()
 					(g_Config.m_BclInputs == BC_INPUTS_LIGHT && g_Config.m_BclLightInputAmount > 0) ||
 					(g_Config.m_BclInputs == BC_INPUTS_AZURE && g_Config.m_BclAzureInputAmount > 0) ||
 					(g_Config.m_BclInputs == BC_INPUTS_ANCIENT && g_Config.m_BclAncientInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_ATOM && g_Config.m_BclAtomInputAmount > 0);
+					(g_Config.m_BclInputs == BC_INPUTS_ATOM && (g_Config.m_BclAtomInputAmount > 0 || g_Config.m_BclAtomInputDummyAmount > 0));
 				if(HasFastInput && GameClient()->CheckNewInput())
 				{
 					Repredict = true;

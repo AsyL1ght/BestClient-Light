@@ -86,11 +86,16 @@ private:
 		int m_FeedbackDecayTick = -1;
 		int m_FeedbackErrorTick = -1;
 		float m_LastErrorUnits = 0.0f;
+		// Hook profile engagement: 0 = cruise target, 1 = full hook amount.
+		// Ramps in quickly and releases slower, independent of the general EMA.
+		float m_HookBlend = 0.0f;
+		int m_HookBlendTick = -1;
 	};
 
 	float TickMs(const CGameClient &GameClient) const;
 	float Adaptation() const;
 	float HookAmountMs() const;
+	float LocalBaseAmountMs(const CGameClient &GameClient, int ClientId) const;
 	float SelfMaxMs() const;
 	float OthersMaxMs() const;
 	uint64_t ConfigStamp() const;
@@ -112,6 +117,7 @@ private:
 	bool StateChanged(const CGameClient &GameClient, int ClientId) const;
 	void UpdateAccelFade(const CGameClient &GameClient, int ClientId, int PredTick) const;
 	void UpdateFeedbackFade(CAtomProfile &Profile, int PredTick) const;
+	void UpdateHookBlend(CAtomProfile &Profile, int PredTick, bool InHook) const;
 	void DebugOutput(const CGameClient &GameClient, int ClientId, int State, float RawTargetMs, float TargetMs, float SmoothedMs, int PredTick, bool Clamped, float MaxAvailableMs) const;
 	void ResetStats() const;
 	void ConStatus();
