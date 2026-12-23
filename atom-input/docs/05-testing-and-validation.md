@@ -141,6 +141,17 @@
 | C2 | `bcl_atom_input_feedback 60`, обычный бег/хук/заморозка | Ошибок мало; при обычном движении `err` ≈ 0–2 юнита, `fb` = 1.00; намеренно нестабильная сеть/резкий ввод — редкие просадки `fb` |
 | C3 | `bcl_atom_input_debug 1` (в консоли) | В строке `self:` есть `accel= fb= err=`, в `stats:` — `error_samples/avg_error/max_error`; `atom_status` показывает `fb` и `err` |
 | C4 | `atom_dump` после игры | В `atom_stats.csv` есть `error_samples`, `error_avg_units`, `error_max_units`, `feedback_scale`, `hud_error_units`; `atom_reset_stats` обнуляет эти счётчики |
-| C5 | Вёрстка Settings → Inputs → Atom | Слайдер `Error feedback` виден сразу после `Accel damping`; всего 17 строк с hook / 16 без hook; ничего не обрезано; поиск находит `Error feedback` |
+| C5 | Вёрстка Settings → Inputs → Atom | Слайдер `Error feedback` виден сразу после `Accel damping`; на этапе 3 было 17 строк с hook / 16 без hook (после этапа 4 — 19/18); ничего не обрезано; поиск находит `Error feedback` |
 | C6 | `bcl_atom_input_feedback 100` + высокая задержка/потери | Просадка `fb` до ~0.35 на больших расхождениях, восстановление к 1.0 за ~9–10 тиков; нет залипания на нуле |
 | C7 | `bcl_atom_input_hud 1` при включённом feedback | Нижняя строка панели показывает `fb` и `err` (при 0 — по-прежнему `raw`); при `err` больших значений HUD не обрезается (буфер 128) |
+
+## 11. Проверки этапа 4 (dummy offset, TURN X, плавный hook-вход)
+
+| # | Проверка | Ожидание |
+|---|---|---|
+| D1 | `Dummy offset = 0` (по умолчанию) | Поведение не меняется: dummy использует `Prediction offset`, горизонтальные развороты не вводят `TURN` |
+| D2 | `Dummy offset 25`, `Prediction offset 35`, dummy подключён и переключение `ClDummy` | Основная ти получает 35 мс, dummy — 25 мс; состояния/damping у обоих свои; `SelfTickOffset` покрывает max(35, 25, hook); при `Prediction offset 0` и `Dummy offset 25` Atom работает только на dummy (`HasFastInput` не отключается) |
+| D3 | `Dummy offset 25` + `Hook amount 37` + `ClDummy 1` | На хуке dummy плавно (≈3 тика, старт 0.35) уходит с 25 к 37 мс; после хука так же плавно возвращается; в debug `hb` растёт/убывает |
+| D4 | `Turn damping X 0` / `40`, горизонтальный разворот на земле (`Turn damping 45`) | При 0 состояние остаётся `CRUISE` (только accel damping); при 40 на 1–2 тика включается `TURN` с гашением `1 - 0.40*Adapt`; вертикальный разворот по-прежнему использует `Turn damping` |
+| D5 | `bcl_atom_input_hook 1`, вход/выход хука | В `STATE_HOOK_SELF` цель `mix(MoveBaseMs, HookAmount, hb)`: вход ~+0.35/тик (~3 тика), после выхода `hook_blend` убывает ~-0.18/тик (~6 тиков) в `CRUISE`; при `hook 0` смешивания нет |
+| D6 | Вёрстка Settings → Inputs → Atom, поиск, ru/zh | Строк 19 с hook / 18 без hook; `Dummy offset` сразу после `Prediction offset`, `Turn damping X` сразу после `Turn damping`; поиск находит обе настройки; переводы «Смещение дамми»/«Гашение разворота по X» и «假人偏移»/«X 轴转向抑制»; в debug `self:` есть `hb=` |

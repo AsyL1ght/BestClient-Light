@@ -8,12 +8,14 @@
 | Переменная C++ | Команда/конфиг | По умолчанию | Мин | Макс | Флаги | Описание |
 |---|---|---|---|---|---|---|
 | `BclAtomInputAmount` | `bcl_atom_input_amount` | `0` | `0` | `100` | `CLIENT \| SAVE` | Базовое смещение Atom для себя, мс (0 = выкл) |
+| `BclAtomInputDummyAmount` | `bcl_atom_input_dummy_amount` | `0` | `0` | `100` | `CLIENT \| SAVE` | Базовое смещение Atom для dummy-тии, мс (0 = как `Amount`) |
 | `BclAtomInputOthers` | `bcl_atom_input_others` | `0` | `0` | `1` | `CLIENT \| SAVE` | Применять Atom к другим игрокам |
 | `BclAtomInputOthersAmount` | `bcl_atom_input_others_amount` | `0` | `0` | `100` | `CLIENT \| SAVE` | Смещение Atom для других, мс |
 | `BclAtomInputHook` | `bcl_atom_input_hook` | `1` | `0` | `1` | `CLIENT \| SAVE` | Включить отдельный hook-профиль |
 | `BclAtomInputHookAmount` | `bcl_atom_input_hook_amount` | `37` | `1` | `100` | `CLIENT \| SAVE` | Смещение Atom при хуке, мс |
 | `BclAtomInputAdapt` | `bcl_atom_input_adapt` | `100` | `0` | `100` | `CLIENT \| SAVE` | Сила адаптации, % (0 = фиксированный offset) |
-| `BclAtomInputTurnDamp` | `bcl_atom_input_turn_damp` | `45` | `0` | `100` | `CLIENT \| SAVE` | Гашение смещения в состоянии TURN, % от Adaptation |
+| `BclAtomInputTurnDamp` | `bcl_atom_input_turn_damp` | `45` | `0` | `100` | `CLIENT \| SAVE` | Гашение смещения в вертикальном TURN, % от Adaptation |
+| `BclAtomInputTurnDampX` | `bcl_atom_input_turn_damp_x` | `0` | `0` | `100` | `CLIENT \| SAVE` | Гашение смещения в горизонтальном TURN, % от Adaptation (0 = горизонтальный TURN выкл) |
 | `BclAtomInputFrozenDamp` | `bcl_atom_input_frozen_damp` | `50` | `0` | `100` | `CLIENT \| SAVE` | Гашение смещения в FROZEN (себе и другим), % от Adaptation |
 | `BclAtomInputInterp` | `bcl_atom_input_interp` | `3` | `1` | `4` | `CLIENT \| SAVE` | Интерполяция: 1 Linear, 2 Cubic, 3 Smooth, 4 Hermite (по скоростям) |
 | `BclAtomInputSafe` | `bcl_atom_input_safe` | `1` | `0` | `1` | `CLIENT \| SAVE` | Защита от вылетов и резких смен состояния |
@@ -24,8 +26,13 @@
 | `BclAtomInputHud` | `bcl_atom_input_hud` | `0` | `0` | `1` | `CLIENT \| SAVE` | Компактный HUD-оверлей Atom (слева сверху) |
 
 ### Замечания по значениям
-- `BclAtomInputAmount = 0` — режим формально выбран, но неактивен: `IsActive() == false`,
-  смещение не применяется.
+- `BclAtomInputAmount = 0` — режим формально выбран, но неактивен, если и
+  `BclAtomInputDummyAmount = 0`: `IsActive() == false`, смещение не применяется.
+  Если `DummyAmount > 0`, режим активен и смещение применяется только к dummy-тии
+  (`ClientId == m_aLocalIds[1]`), основной ти получает 0; `HasFastInput` в
+  `client.cpp` учитывает оба значения.
+- Профиль dummy использует то же состояние/damping, но своё базовое смещение;
+  `SelfMaxMs()` = максимум из `Amount`, `DummyAmount` и (при hook) `HookAmount`.
 - `OthersAmount` имеет смысл только при `BclAtomInputOthers = 1`; в коде он
   ограничивается сверху значением `BclAtomInputAmount` (нельзя дать «другим» больше,
   чем себе).
@@ -35,6 +42,10 @@
   адаптацией): удобно для сравнения A/B.
 - `TurnDamp = 45` и `FrozenDamp = 50` воспроизводят прежние жёстко заданные
   множители 0.45/0.50; при `Adapt = 0` гашение состояния отключено.
+  `TurnDampX` (по умолчанию 0) — отдельное гашение для горизонтального `TURN`;
+  при 0 горизонтальные развороты остаются в `CRUISE`.
+- Плавность hook-профиля (`m_HookBlend`): вход `+0.35/тик` (~3 тика), выход
+  `-0.18/тик` (~6 тиков); не настраивается, работает при `bcl_atom_input_hook 1`.
 - `Interp = 4` (Hermite) использует скорости из `m_aPredVel[]` (заполняется при
   записи `m_aPredPos[]` в предсказании, `gameclient.cpp` и `fast_practice.cpp`);
   при отсутствии валидного тика сэмпл не берётся, как и раньше.
@@ -78,12 +89,14 @@ if(DoButton_Menu(&s_InputsAtom, BcLocalize("Atom"), InputsMode == BC_INPUTS_ATOM
 `InputsFieldLines` (в начале блока):
 ```cpp
 else if(InputsMode == BC_INPUTS_ATOM)
-	InputsFieldLines = g_Config.m_BclAtomInputHook ? 15.0f : 14.0f;
+	InputsFieldLines = g_Config.m_BclAtomInputHook ? 19.0f : 18.0f;
 ```
-Строки (актуально): `Prediction offset`, `Others offset`, `Atom input others`,
-`Wait for preinput`, `Hook amount` (чекбокс), при включённом хуке — слайдер
-`Hook amount`, `Accel damping`, `Adaptation`, `Turn damping`, `Frozen damping`,
-`Interpolation` (Linear/Cubic/Smooth/Hermite), `Safety`, `HUD overlay`, `Debug`.
+Строки (актуально): `Cautious / Balanced / Aggressive`, `Prediction offset`,
+`Dummy offset`, `Others offset`, `Atom input others`, `Wait for preinput`,
+`Hook amount` (чекбокс), при включённом хуке — слайдер `Hook amount`,
+`Accel damping`, `Error feedback`, `Adaptation`, `Turn damping`,
+`Turn damping X`, `Frozen damping`, `Interpolation`
+(инфо/4 кнопки Linear/Cubic/Smooth/Hermite), `Safety`, `HUD overlay`, `Debug`.
 
 ### Поля режима Atom
 Порядок и вид контролов:
@@ -91,13 +104,16 @@ else if(InputsMode == BC_INPUTS_ATOM)
 | Строка | Контрол | Привязка | Подпись | Примечание |
 |---|---|---|---|---|
 | 1 | `DoSliderWithScaledValue` 0..100, шаг 1, «ms» | `m_BclAtomInputAmount` | `Prediction offset` | Как у Ancient |
+| 1a | `DoSliderWithScaledValue` 0..100, шаг 1, «ms» | `m_BclAtomInputDummyAmount` | `Dummy offset` | Добавлено на этапе 4 (0 = как main) |
 | 2 | `DoSliderWithScaledValue` 0..100, шаг 1, «ms» | `m_BclAtomInputOthersAmount` | `Others offset` | Как у Ancient |
 | 3 | `DoButton_CheckBoxAutoVMarginAndSet` | `m_BclAtomInputOthers` | `Atom input others` | Как у Ancient |
 | 4 | `DoButton_CheckBoxAutoVMarginAndSet` | `m_BclAtomInputHook` | `Hook amount` | Как у Light; при включении с 0 — выставить 37 |
 | 5* | `DoSliderWithScaledValue` 1..100, шаг 1, «ms» | `m_BclAtomInputHookAmount` | `Hook amount` | Только если hook включён |
 | 6 | `DoScrollbarOption` 0..100, «%» | `m_BclAtomInputAdapt` | `Adaptation` | Как `Smoothing` у Best |
 | 6a | `DoScrollbarOption` 0..100, «%» | `m_BclAtomInputTurnDamp` | `Turn damping` | Добавлено на этапе 2 |
+| 6aa | `DoScrollbarOption` 0..100, «%» | `m_BclAtomInputTurnDampX` | `Turn damping X` | Добавлено на этапе 4 (0 = горизонтальный TURN выкл) |
 | 6b | `DoScrollbarOption` 0..100, «%» | `m_BclAtomInputFrozenDamp` | `Frozen damping` | Добавлено на этапе 2 |
+| 6c | `DoScrollbarOption` 0..100, «%» | `m_BclAtomInputFeedback` | `Error feedback` | Добавлено на этапе 3 |
 | 7 | 4 кнопки Linear/Cubic/Smooth/Hermite | `m_BclAtomInputInterp` | `Interpolation` | Как у Best + Hermite |
 | 8 | `DoButton_CheckBoxAutoVMarginAndSet` | `m_BclAtomInputAccel` | `Accel damping` | Слайдер 0..100 «%» |
 | 9 | `DoButton_CheckBoxAutoVMarginAndSet` | `m_BclAtomInputPreInput` | `Wait for preinput` | Чекбокс |
@@ -115,6 +131,7 @@ else if(InputsMode == BC_INPUTS_ATOM)
 ```cpp
 	{"Atom", SETTINGS_NAV_LEAF_BC_TOOLS, "Inputs", &g_Config.m_BclInputs, &g_Config.m_BclInputs},
 	{"Prediction offset", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputAmount, &g_Config.m_BclInputs},
+	{"Dummy offset", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputDummyAmount, &g_Config.m_BclInputs},
 	{"Others offset", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputOthersAmount, &g_Config.m_BclInputs},
 	{"Atom input others", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputOthers, &g_Config.m_BclInputs},
 	{"Hook amount", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputHook, &g_Config.m_BclInputs},
@@ -132,7 +149,10 @@ else if(InputsMode == BC_INPUTS_ATOM)
 
 - Все новые видимые строки — через `BcLocalize(...)`, как в соседнем коде.
 - Ключи для перевода (если каталог переводится): `Atom`, `Atom input others`,
-  `Atom input hook`, `Hook amount`, `Adaptation`, `Interpolation`, `Safety`.
+  `Atom input hook`, `Hook amount`, `Adaptation`, `Interpolation`, `Safety`,
+  `Dummy offset`, `Turn damping X`, `Error feedback`, `Turn damping`,
+  `Frozen damping`, `Wait for preinput`, `Accel damping`, `HUD overlay`,
+  `Cautious`, `Balanced`, `Aggressive`.
 - Описания конфиг-переменных остаются на английском.
 
 ## 5. Пресеты и сохранение
@@ -147,12 +167,12 @@ else if(InputsMode == BC_INPUTS_ATOM)
 
 - Блок Inputs → Atom содержит строки:
   `Cautious / Balanced / Aggressive` (пресеты),
-  `Prediction offset`, `Others offset`, `Atom input others`,
+  `Prediction offset`, `Dummy offset`, `Others offset`, `Atom input others`,
   `Wait for preinput`, `Hook amount` (чекбокс) + `Hook amount` (слайдер при hook),
   `Accel damping`, `Error feedback`, `Adaptation`, `Turn damping`,
-  `Frozen damping`, `Interpolation` (лейбл + ряд из 4 кнопок
+  `Turn damping X`, `Frozen damping`, `Interpolation` (лейбл + ряд из 4 кнопок
   Linear / Cubic / Smooth / Hermite), `Safety`, `HUD overlay`, `Debug`.
-- `InputsFieldLines` для Atom = `17.0f` с hook / `16.0f` без hook.
+- `InputsFieldLines` для Atom = `19.0f` с hook / `18.0f` без hook.
 - Пресеты (`BestClientLightApplyAtomPreset`, таблица `s_aAtomPresets`) меняют
   только 9 настроек профиля; активный пресет подсвечивается, если все 9
   совпадают (`BestClientLightMatchingAtomPreset`). Значения:

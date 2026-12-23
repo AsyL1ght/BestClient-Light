@@ -10,7 +10,7 @@
 
 ## Фаза 1. Каркас и конфиг (0.5 дня)
 - [x] `BC_INPUTS_ATOM` в `src/engine/shared/config.h`
-- [x] Переменные `BclAtomInput*` в `config_variables_bestclient-light.h` (сейчас 15: Amount, Others, OthersAmount, Hook, HookAmount, Adapt, TurnDamp, FrozenDamp, Interp, Safe, Accel, PreInput, Debug, Hud; см. `04` и `11`)
+- [x] Переменные `BclAtomInput*` в `config_variables_bestclient-light.h` (сейчас 18: Amount, DummyAmount, Others, OthersAmount, Hook, HookAmount, Adapt, TurnDamp, TurnDampX, FrozenDamp, Interp, Safe, Accel, Feedback, PreInput, Debug, Hud; см. `04`, `11`–`13`)
 - [x] `atom_input.h` с объявлением класса и структур `CAtomProfile`
 - [x] `atom_input.cpp`: `IsActive`, `Amount`, `Others`, `TickMs`, `SelfTickOffset`,
       `OthersTickOffset`, `Input`, `OnReset`, `ResetActions`
@@ -92,9 +92,11 @@
 - [ ] Ручная проверка Hermite, Turn/Frozen damping и пресетов в игре (B1–B8 в `05`)
 - [x] Этап 3 (`4cff41b`): замкнутый контур по ошибке предсказания (`bcl_atom_input_feedback 0..100`, по умолчанию 0): `RecordPredictionError` в `OnPredict`, `m_FeedbackFade` (0.35..1.0, спад мгновенный, восстановление +0.07/тик), HUD/debug/CSV-телеметрия, слайдер `Error feedback`, `InputsFieldLines` 17/16, переводы
 - [ ] Ручная проверка этапа 3 в игре (C1–C7 в `05`)
+- [x] Этап 4 (`142d099`): `bcl_atom_input_dummy_amount` (профиль dummy), `bcl_atom_input_turn_damp_x` (горизонтальный TURN), плавный `m_HookBlend` (вход +0.35/тик, выход -0.18/тик), `hb=` в debug, слайдеры `Dummy offset`/`Turn damping X`, `InputsFieldLines` 19/18, переводы; Release скопирован в D: (`DDNet.exe.bak-20261224-015736`)
+- [ ] Ручная проверка этапа 4 в игре (D1–D6 в `05`)
 
 ## Идеи на после v1 / этапы 2–3 (не начаты)
-- [ ] Этап 2: профиль dummy
-- [ ] Этап 2: отдельные профили TURN по горизонтали/вертикали (сейчас один `Turn damping` на все TURN)
-- [ ] Этап 2: плавное включение hook-профиля с индивидуальной скоростью EMA
+- [x] Этап 2: профиль dummy (`142d099`)
+- [x] Этап 2: отдельные профили TURN по горизонтали/вертикали (`142d099`)
+- [x] Этап 2: плавное включение hook-профиля с индивидуальной EMA (`142d099`)
 - [ ] Автотест-сравнение режимов на записанной демке (метрики скачков/возвратов)
