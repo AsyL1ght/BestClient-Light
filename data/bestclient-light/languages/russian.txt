@@ -1843,6 +1843,10 @@ Frozen damping
 == Гашение заморозки
 
 [BestClient Light]
+State smoothing
+== Сглаживание состояний
+
+[BestClient Light]
 Interpolation
 == Интерполяция
 

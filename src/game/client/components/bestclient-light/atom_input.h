@@ -90,6 +90,14 @@ private:
 		// Ramps in quickly and releases slower, independent of the general EMA.
 		float m_HookBlend = 0.0f;
 		int m_HookBlendTick = -1;
+		// State smoothing (bcl_atom_input_smooth > 0): decaying TURN envelope
+		// with a per-axis coefficient, triggered by direction flips and sharp
+		// velocity changes.
+		float m_TurnBlend = 0.0f;
+		int m_TurnBlendTick = -1;
+		int m_TurnAxis = 0; // 0 = horizontal (TurnDampX), 1 = vertical (TurnDamp)
+		vec2 m_TurnPrevVel = vec2(0.0f, 0.0f);
+		int m_TurnVelTick = -1;
 	};
 
 	float TickMs(const CGameClient &GameClient) const;
@@ -118,6 +126,7 @@ private:
 	void UpdateAccelFade(const CGameClient &GameClient, int ClientId, int PredTick) const;
 	void UpdateFeedbackFade(CAtomProfile &Profile, int PredTick) const;
 	void UpdateHookBlend(CAtomProfile &Profile, int PredTick, bool InHook) const;
+	void UpdateTurnBlend(const CGameClient &GameClient, int ClientId, int PredTick, float Smooth, float TurnDamp, float TurnDampX, bool VerticalDominant, bool HorizontalDominant, bool AllowImpulse) const;
 	void DebugOutput(const CGameClient &GameClient, int ClientId, int State, float RawTargetMs, float TargetMs, float SmoothedMs, int PredTick, bool Clamped, float MaxAvailableMs) const;
 	void ResetStats() const;
 	void ConStatus();

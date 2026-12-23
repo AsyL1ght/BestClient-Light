@@ -79,6 +79,7 @@ uint64_t CAtomInput::ConfigStamp() const
 	Mix((uint64_t)g_Config.m_BclAtomInputTurnDamp);
 	Mix((uint64_t)g_Config.m_BclAtomInputTurnDampX);
 	Mix((uint64_t)g_Config.m_BclAtomInputFrozenDamp);
+	Mix((uint64_t)g_Config.m_BclAtomInputSmooth);
 	Mix((uint64_t)g_Config.m_BclAtomInputInterp);
 	Mix((uint64_t)g_Config.m_BclAtomInputSafe);
 	Mix((uint64_t)g_Config.m_BclAtomInputAccel);
@@ -459,6 +460,8 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 	const float TurnDamp = std::clamp(g_Config.m_BclAtomInputTurnDamp / 100.0f, 0.0f, 1.0f);
 	const float TurnDampX = std::clamp(g_Config.m_BclAtomInputTurnDampX / 100.0f, 0.0f, 1.0f);
 	const float FrozenDamp = std::clamp(g_Config.m_BclAtomInputFrozenDamp / 100.0f, 0.0f, 1.0f);
+	const float Smooth = std::clamp(g_Config.m_BclAtomInputSmooth / 100.0f, 0.0f, 1.0f);
+	const bool SmoothStates = Smooth > 0.0f;
 	bool VerticalDominant = false;
 
 	if(Local && Conn >= 0)
@@ -505,13 +508,24 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 		const bool HorizontalDominant = absolute(Vel.x) > std::max(1.75f, absolute(Vel.y) + 0.5f);
 		const bool Recover = !Frozen && Profile.m_WasFrozen && Profile.m_FrozenUntilTick >= 0 &&
 				     (PredTick - Profile.m_FrozenUntilTick) <= 2;
+		const bool InHookState = HookEnabled && Profile.m_HookLatched;
+		if(SmoothStates)
+		{
+			const bool AllowTurnImpulse = !InHookState && !Frozen && !Recover;
+			UpdateTurnBlend(GameClient, ClientId, PredTick, Smooth, TurnDamp, TurnDampX, VerticalDominant, HorizontalDominant, AllowTurnImpulse);
+		}
 
-		if(HookEnabled && Profile.m_HookLatched)
+		if(InHookState)
 			StateOut = STATE_HOOK_SELF;
 		else if(Frozen)
 			StateOut = STATE_FROZEN;
 		else if(Recover)
 			StateOut = STATE_RECOVER;
+		else if(SmoothStates)
+		{
+			const float TurnCoef = Profile.m_TurnAxis == 1 ? TurnDamp : TurnDampX;
+			StateOut = Profile.m_TurnBlend > 0.02f && TurnCoef > 0.0f ? STATE_TURN : STATE_CRUISE;
+		}
 		else if(RecentFlip && (VerticalDominant || (HorizontalDominant && TurnDampX > 0.0f)))
 			StateOut = STATE_TURN;
 		else
@@ -548,8 +562,22 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 		case STATE_FROZEN:
 			return RawBaseMs * (1.0f - FrozenDamp * Adaptation());
 		case STATE_TURN:
+			if(SmoothStates && Conn >= 0)
+			{
+				const CAtomProfile &Profile = m_aProfile[Conn];
+				const float TurnCoef = Profile.m_TurnAxis == 1 ? TurnDamp : TurnDampX;
+				const float TurnBlend = std::clamp(Profile.m_TurnBlend, 0.0f, 1.0f);
+				return MoveBaseMs * (1.0f - TurnCoef * Adaptation() * TurnBlend);
+			}
 			return MoveBaseMs * (1.0f - (VerticalDominant ? TurnDamp : TurnDampX) * Adaptation());
 		case STATE_RECOVER:
+			if(SmoothStates)
+			{
+				// Ease the target back up from the frozen level instead of
+				// jumping straight to the full base on the first tick.
+				const float RecoverBlend = std::clamp(1.0f - 0.5f * (float)(PredTick - m_aProfile[Conn].m_FrozenUntilTick), 0.0f, 1.0f);
+				return RawBaseMs * (1.0f - FrozenDamp * Adaptation() * RecoverBlend);
+			}
 			return RawBaseMs;
 		case STATE_CRUISE:
 		default:
@@ -897,6 +925,93 @@ void CAtomInput::UpdateHookBlend(CAtomProfile &Profile, int PredTick, bool InHoo
 	Profile.m_HookBlendTick = PredTick;
 }
 
+void CAtomInput::UpdateTurnBlend(const CGameClient &GameClient, int ClientId, int PredTick, float Smooth, float TurnDamp, float TurnDampX, bool VerticalDominant, bool HorizontalDominant, bool AllowImpulse) const
+{
+	const int Conn = LocalConn(GameClient, ClientId);
+	if(Conn < 0)
+		return;
+	CAtomProfile &Profile = m_aProfile[Conn];
+	if(Profile.m_TurnBlendTick == PredTick)
+		return;
+
+	const vec2 Vel = GameClient.m_aClients[ClientId].m_Predicted.m_Vel;
+	const bool Stale = Profile.m_TurnBlendTick < 0 || Profile.m_TurnBlendTick > PredTick;
+	if(Stale)
+	{
+		Profile.m_TurnBlend = 0.0f;
+		Profile.m_TurnAxis = 0;
+	}
+	else
+	{
+		// Release slowly (about seven ticks at 100%) or over two ticks at 1%.
+		const float DecayPerTick = 0.50f + (0.16f - 0.50f) * Smooth;
+		const int Ticks = std::clamp(PredTick - Profile.m_TurnBlendTick, 1, 24);
+		Profile.m_TurnBlend = std::max(0.0f, Profile.m_TurnBlend - DecayPerTick * (float)Ticks);
+	}
+
+	float Impulse = 0.0f;
+	int Axis = -1;
+	if(AllowImpulse && Profile.m_LastFlipTick == PredTick)
+	{
+		// Direction flip: only counts with some speed, and the side with the
+		// larger velocity component decides which damping coefficient applies.
+		const float Speed = length(Vel);
+		const float FlipImpulse = std::clamp(Speed / 4.0f, 0.0f, 1.0f);
+		if(FlipImpulse > 0.0f)
+		{
+			const int FlipAxis = VerticalDominant ? 1 : (HorizontalDominant ? 0 : (absolute(Vel.y) > absolute(Vel.x) ? 1 : 0));
+			const float Coef = FlipAxis == 1 ? TurnDamp : TurnDampX;
+			if(Coef > 0.0f)
+			{
+				Axis = FlipAxis;
+				Impulse = FlipImpulse;
+			}
+		}
+	}
+	if(AllowImpulse)
+	{
+		const bool HavePrev = Profile.m_TurnVelTick >= 0 && Profile.m_TurnVelTick < PredTick && (PredTick - Profile.m_TurnVelTick) <= 2;
+		if(HavePrev)
+		{
+			const vec2 PrevVel = Profile.m_TurnPrevVel;
+			const vec2 DV = Vel - PrevVel;
+			const float PrevSpeed = length(PrevVel);
+			const float Speed = length(Vel);
+			const float MinSpeed = std::min(PrevSpeed, Speed);
+			const float MaxSpeed = std::max(PrevSpeed, Speed);
+			const float Relative = length(DV) / std::max(MaxSpeed, 4.0f);
+			const float Dot = dot(Vel, PrevVel);
+			// A turn sharper than ~75 degrees between two predicted ticks, or
+			// an outright velocity reversal, with a nontrivial speed change.
+			const bool Sharp = MinSpeed > 2.0f ? Dot < 0.25f * PrevSpeed * Speed : Dot < 0.0f;
+			if(Sharp && Relative > 0.30f && MaxSpeed > 2.0f)
+			{
+				const int AccelAxis = absolute(DV.y) >= absolute(DV.x) ? 1 : 0;
+				const float TurnCoef = AccelAxis == 1 ? TurnDamp : TurnDampX;
+				if(TurnCoef > 0.0f)
+				{
+					const float AccelImpulse = std::clamp((Relative - 0.30f) / 0.50f, 0.0f, 1.0f);
+					if(AccelImpulse > Impulse)
+					{
+						Impulse = AccelImpulse;
+						Axis = AccelAxis;
+					}
+				}
+			}
+		}
+		Profile.m_TurnPrevVel = Vel;
+		Profile.m_TurnVelTick = PredTick;
+	}
+
+	const float CurrentCoef = Profile.m_TurnAxis == 1 ? TurnDamp : TurnDampX;
+	if(Impulse > 0.0f && Axis >= 0 && (Impulse > Profile.m_TurnBlend || CurrentCoef <= 0.0f))
+	{
+		Profile.m_TurnBlend = std::min(1.0f, Impulse);
+		Profile.m_TurnAxis = Axis;
+	}
+	Profile.m_TurnBlendTick = PredTick;
+}
+
 void CAtomInput::RecordPredictionError(const CGameClient &GameClient, int ClientId, vec2 PredictedPos, vec2 ActualPos, int Tick) const
 {
 	if(!IsActive() || g_Config.m_BclAtomInputFeedback <= 0)
@@ -1210,12 +1325,12 @@ void CAtomInput::DebugOutput(const CGameClient &GameClient, int ClientId, int St
 					       0.0f;
 	const float InvalidPct = m_DebugTicks > 0 ? 100.0f * (float)m_DebugInvalidSamples / (float)m_DebugTicks : 0.0f;
 
-	dbg_msg("atom", "self: state=%s reason=%s target=%.1f raw=%.1f smoothed=%.1f clamp=%d horizon=%.1f fade=%.2f accel=%.2f fb=%.2f err=%.1f tick=%d dir=%d flip=%d hook=%d hb=%.2f valid=%d",
+	dbg_msg("atom", "self: state=%s reason=%s target=%.1f raw=%.1f smoothed=%.1f clamp=%d horizon=%.1f fade=%.2f accel=%.2f fb=%.2f err=%.1f tick=%d dir=%d flip=%d hook=%d hb=%.2f tb=%.2f valid=%d",
 		StateName(State), StateReason(State), TargetMs, RawTargetMs, SmoothedMs, Clamped ? 1 : 0, MaxAvailableMs,
 		std::clamp(m_aProfile[Conn].m_SafeFade, 0.0f, 1.0f), std::clamp(m_aProfile[Conn].m_AccelFade, 0.0f, 1.0f),
 		std::clamp(m_aProfile[Conn].m_FeedbackFade, 0.35f, 1.0f), m_aProfile[Conn].m_LastErrorUnits,
 		PredTick, m_aProfile[Conn].m_LastDirection, m_aProfile[Conn].m_LastFlipTick, m_aProfile[Conn].m_HookLatched ? 1 : 0,
-		std::clamp(m_aProfile[Conn].m_HookBlend, 0.0f, 1.0f), Valid ? 1 : 0);
+		std::clamp(m_aProfile[Conn].m_HookBlend, 0.0f, 1.0f), std::clamp(m_aProfile[Conn].m_TurnBlend, 0.0f, 1.0f), Valid ? 1 : 0);
 	dbg_msg("atom", "stats: ticks=%d invalid=%d invalid_pct=%.1f transitions=%d clamped=%d avg_smoothed=%.1f frozen_ticks=%d turn_ticks=%d hook_ticks=%d error_samples=%d avg_error=%.1f max_error=%.1f",
 		m_DebugTicks, m_DebugInvalidSamples, InvalidPct, m_DebugTransitions, m_DebugClampTicks, AvgMs,
 		m_DebugStateTicks[STATE_FROZEN], m_DebugStateTicks[STATE_TURN],

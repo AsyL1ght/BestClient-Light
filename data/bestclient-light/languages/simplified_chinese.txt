@@ -1671,6 +1671,10 @@ Frozen damping
 == 冻结抑制
 
 [BestClient Light]
+State smoothing
+== 状态平滑
+
+[BestClient Light]
 Interpolation
 == 插值
 

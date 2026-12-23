@@ -125,6 +125,7 @@
 	{"Turn damping", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputTurnDamp, &g_Config.m_BclInputs},
 	{"Turn damping X", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputTurnDampX, &g_Config.m_BclInputs},
 	{"Frozen damping", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputFrozenDamp, &g_Config.m_BclInputs},
+	{"State smoothing", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputSmooth, &g_Config.m_BclInputs},
 	{"Interpolation", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputInterp, &g_Config.m_BclInputs},
 	{"Safety", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputSafe, &g_Config.m_BclInputs},
 	{"Accel damping", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputAccel, &g_Config.m_BclInputs},

@@ -129,6 +129,7 @@ MACRO_CONFIG_INT(BclAtomInputAdapt, bcl_atom_input_adapt, 100, 0, 100, CFGFLAG_C
 MACRO_CONFIG_INT(BclAtomInputTurnDamp, bcl_atom_input_turn_damp, 45, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input turn offset damping in percent")
 MACRO_CONFIG_INT(BclAtomInputTurnDampX, bcl_atom_input_turn_damp_x, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input horizontal turn offset damping in percent")
 MACRO_CONFIG_INT(BclAtomInputFrozenDamp, bcl_atom_input_frozen_damp, 50, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input frozen offset damping in percent")
+MACRO_CONFIG_INT(BclAtomInputSmooth, bcl_atom_input_smooth, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input smooth state transitions in percent (0 = off)")
 MACRO_CONFIG_INT(BclAtomInputInterp, bcl_atom_input_interp, 3, 1, 4, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input interpolation mode (1 = linear, 2 = cubic, 3 = smooth, 4 = hermite)")
 MACRO_CONFIG_INT(BclAtomInputSafe, bcl_atom_input_safe, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input overshoot and state-change safety")
 MACRO_CONFIG_INT(BclAtomInputAccel, bcl_atom_input_accel, 60, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input acceleration damping strength (0-100%)")
