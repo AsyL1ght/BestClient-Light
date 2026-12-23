@@ -138,9 +138,9 @@ void CTrails::OnRender()
 			int PosTick = StartTick - i;
 			if(PredictPlayer)
 			{
-				if(GameClient()->m_aClients[ClientId].m_aPredTick[PosTick % 200] != PosTick)
+				if(GameClient()->m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(PosTick)] != PosTick)
 					continue;
-				Part.m_Pos = GameClient()->m_aClients[ClientId].m_aPredPos[PosTick % 200];
+				Part.m_Pos = GameClient()->m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(PosTick)];
 				if(i == TrailLength - 1)
 					TrailFull = true;
 			}

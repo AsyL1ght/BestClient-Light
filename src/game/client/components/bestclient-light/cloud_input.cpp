@@ -107,10 +107,10 @@ bool CCloudInput::TryGetPredPos(const CGameClient &GameClient, int ClientId, int
 	const int TickOffset = GameClient.IsFastInputLocalClient(ClientId) ? SelfTickOffset() : OthersTickOffset();
 	const int MaxTick = GameClient.Client()->PredGameTick(g_Config.m_ClDummy) + TickOffset;
 	if(Tick > MaxTick ||
-		GameClient.m_aClients[ClientId].m_aPredTick[(Tick - 1) % 200] != Tick - 1 ||
-		GameClient.m_aClients[ClientId].m_aPredTick[Tick % 200] != Tick)
+		GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick - 1)] != Tick - 1 ||
+		GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick)] != Tick)
 		return false;
 
-	OutPos = mix(GameClient.m_aClients[ClientId].m_aPredPos[(Tick - 1) % 200], GameClient.m_aClients[ClientId].m_aPredPos[Tick % 200], Intra);
+	OutPos = mix(GameClient.m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(Tick - 1)], GameClient.m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(Tick)], Intra);
 	return true;
 }
