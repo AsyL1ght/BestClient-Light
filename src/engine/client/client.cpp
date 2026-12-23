@@ -3072,17 +3072,7 @@ void CClient::Update()
 				}
 
 				// bestclient-light
-				const bool HasFastInput =
-					(g_Config.m_BclInputs == BC_INPUTS_FAST && g_Config.m_TcFastInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_BEST && g_Config.m_BclBestInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_SAIKO && g_Config.m_BclSaikoInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_DELTA && g_Config.m_BclDeltaInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_F && g_Config.m_BclFInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_CLOUD && g_Config.m_BclCloudInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_LIGHT && g_Config.m_BclLightInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_AZURE && g_Config.m_BclAzureInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_ANCIENT && g_Config.m_BclAncientInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_ATOM && (g_Config.m_BclAtomInputAmount > 0 || g_Config.m_BclAtomInputDummyAmount > 0));
+				const bool HasFastInput = GameClient()->HasFastInput();
 				if(HasFastInput && GameClient()->CheckNewInput())
 				{
 					Repredict = true;

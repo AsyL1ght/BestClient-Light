@@ -3011,6 +3011,21 @@ bool CGameClient::IsSnapshotInputMode() const
 	return IsCloudInputMode() || IsLightInputMode() || IsAzureInputMode() || IsAncientInputMode() || IsAtomInputMode();
 }
 
+bool CGameClient::HasFastInput() const
+{
+	// bestclient-light
+	// Single place deciding whether the current input mode needs sub-tick
+	// CheckNewInput() polling. Component modes own their activation rules;
+	// the legacy snapshot-less modes use their raw amounts.
+	if(IsCloudInputMode() || IsLightInputMode() || IsAzureInputMode() || IsAncientInputMode() || IsAtomInputMode())
+		return true;
+	return (g_Config.m_BclInputs == BC_INPUTS_FAST && g_Config.m_TcFastInputAmount > 0) ||
+	       (g_Config.m_BclInputs == BC_INPUTS_BEST && g_Config.m_BclBestInputAmount > 0) ||
+	       (g_Config.m_BclInputs == BC_INPUTS_SAIKO && g_Config.m_BclSaikoInputAmount > 0) ||
+	       (g_Config.m_BclInputs == BC_INPUTS_DELTA && g_Config.m_BclDeltaInputAmount > 0) ||
+	       (g_Config.m_BclInputs == BC_INPUTS_F && g_Config.m_BclFInputAmount > 0);
+}
+
 void CGameClient::GetInputPrediction(float &OffsetTicks, int &SelfTicks, bool &AffectsOthers, int &OthersTicks) const
 {
 	if(IsCloudInputMode())
@@ -3192,14 +3207,13 @@ void CGameClient::OnPredict()
 
 	// bestclient-light
 	{
-		// Compare the last predicted position for the snapshot's game tick with
-		// the server-confirmed position before prediction restarts from it.
+		// Compare the last predicted position stored for the snapshot's game tick
+		// with the server-confirmed position before prediction restarts from it.
 		const int LocalId = m_Snap.m_LocalClientId;
 		const int Tick = Client()->GameTick(g_Config.m_ClDummy);
 		if(LocalId >= 0 && LocalId < MAX_CLIENTS && m_Snap.m_pLocalCharacter)
 		{
-			const CNetObj_Character &Cur = m_Snap.m_aCharacters[LocalId].m_Cur;
-			m_AtomInput.RecordPredictionError(*this, LocalId, vec2(Cur.m_X, Cur.m_Y),
+			m_AtomInput.RecordPredictionError(*this, LocalId, m_aClients[LocalId].m_aPredPos[Tick % 200],
 				vec2(m_Snap.m_pLocalCharacter->m_X, m_Snap.m_pLocalCharacter->m_Y), Tick);
 		}
 	}
@@ -5015,7 +5029,16 @@ void CGameClient::UpdateRenderedCharacters()
 				if(g_Config.m_ClAntiPingSmooth && !SnapshotInputMode)
 					Pos = GetSmoothPos(i);
 
-				if(HasFastInputOthers && BclInputs::ImmediateOthers())
+				// Both the immediate others modes and the snapshot modes with
+				// relaxed anti-ping can reach the fast-input sample here; do
+				// the GetFastInputPos() work at most once per client.
+				const bool UseImmediateFastInput = HasFastInputOthers && BclInputs::ImmediateOthers();
+				const bool UseFastInputPos =
+					!UseImmediateFastInput &&
+					((IsAtomInputMode() && FastInputOthers) ||
+						(SnapshotInputMode && (FastInputOthers || LightHookLinked) && (!g_Config.m_TcAntiPingImproved || LightHookLinked)) ||
+						(HasFastInputOthers && FastInputOthers && !g_Config.m_TcAntiPingImproved));
+				if(UseImmediateFastInput)
 					Pos = GetFastInputPos(i);
 				else if(g_Config.m_TcAntiPingImproved && !LightHookLinked && ((SnapshotInputMode && FastInputOthers) || (!SnapshotInputMode && m_aClients[i].m_ValidAntipingSmooth)))
 					Pos = mix(m_aClients[i].m_PrevImprovedPredPos, m_aClients[i].m_ImprovedPredPos, Client()->PredIntraGameTick(g_Config.m_ClDummy));
@@ -5024,11 +5047,7 @@ void CGameClient::UpdateRenderedCharacters()
 					Pos = GetFreezePos(i);
 				else if(IsAncientInputMode() && FastInputOthers)
 					Pos = m_AncientInput.ApplyToRenderedPos(*this, i, Pos);
-				else if(IsAtomInputMode() && FastInputOthers)
-					Pos = GetFastInputPos(i);
-				else if(SnapshotInputMode && (FastInputOthers || LightHookLinked) && (!g_Config.m_TcAntiPingImproved || LightHookLinked))
-					Pos = GetFastInputPos(i);
-				else if(HasFastInputOthers && FastInputOthers && !g_Config.m_TcAntiPingImproved)
+				else if(UseFastInputPos)
 					Pos = GetFastInputPos(i);
 				// bestclient-light
 

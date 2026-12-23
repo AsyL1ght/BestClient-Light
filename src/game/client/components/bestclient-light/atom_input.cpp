@@ -46,11 +46,6 @@ bool CAtomInput::Others() const
 	return true;
 }
 
-float CAtomInput::SelfAmountMs() const
-{
-	return Amount();
-}
-
 float CAtomInput::OthersAmountMs() const
 {
 	return std::min(Amount(), std::clamp((float)g_Config.m_BclAtomInputOthersAmount, 0.0f, 100.0f));
@@ -187,7 +182,6 @@ void CAtomInput::OnReset()
 	for(int i = 0; i < NUM_DUMMIES; i++)
 	{
 		m_aProfile[i] = CAtomProfile();
-		m_aLastTargetMs[i] = 0.0f;
 		m_aDebugLastState[i] = -1;
 		m_aDebugLastValid[i] = false;
 		m_aDebugLastClamped[i] = false;
@@ -208,7 +202,7 @@ void CAtomInput::OnReset()
 	m_HudTargetMs = 0.0f;
 	m_HudRawTargetMs = 0.0f;
 	m_HudSmoothedMs = 0.0f;
-	m_HudFade = 1.0f;
+	m_HudFade = 0.0f;
 	m_HudAccel = 1.0f;
 	m_HudFeedback = 1.0f;
 	m_HudError = 0.0f;
@@ -235,6 +229,12 @@ void CAtomInput::ResetStats() const
 	}
 	m_DebugLastOthersCount = 0;
 	m_DebugLastOthersPreInput = 0;
+	for(int i = 0; i < NUM_DUMMIES; i++)
+	{
+		m_aDebugLastState[i] = -1;
+		m_aDebugLastValid[i] = false;
+		m_aDebugLastClamped[i] = false;
+	}
 }
 
 void CAtomInput::OnConsoleInit()
@@ -487,9 +487,6 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 				if(Profile.m_HookInactiveTicks >= 2)
 					Profile.m_HookLatched = false;
 			}
-			if(Profile.m_HookLatched)
-				Profile.m_LastHookTick = PredTick;
-
 			if(Frozen)
 			{
 				Profile.m_FrozenUntilTick = PredTick;
@@ -658,12 +655,9 @@ float CAtomInput::StabilizedAmountMs(const CGameClient &GameClient, int ClientId
 			Profile.m_SmoothedMs += (TargetMs - Profile.m_SmoothedMs) * Blend;
 			Profile.m_SmoothedTick = PredTick;
 		}
-		Profile.m_State = State;
-
 		const float UpperMs = std::min(SelfMaxMs(), MaxAvailableMs);
 		ResultMs = std::clamp(Profile.m_SmoothedMs, 0.0f, UpperMs);
 		Profile.m_SmoothedMs = ResultMs;
-		m_aLastTargetMs[Conn] = TargetMs;
 
 		if(g_Config.m_BclAtomInputHud || g_Config.m_BclAtomInputDebug)
 		{
@@ -853,11 +847,11 @@ void CAtomInput::UpdateSafetyFade(const CGameClient &GameClient, int ClientId, i
 
 	const bool Changed = StateChanged(GameClient, ClientId);
 	if(Profile.m_SafeFadeTick < 0 || Profile.m_SafeFadeTick > PredTick)
-		Profile.m_SafeFade = Changed ? 0.0f : 1.0f;
+		Profile.m_SafeFade = Changed ? 1.0f : 0.0f;
 	else if(Changed)
-		Profile.m_SafeFade = std::max(0.0f, Profile.m_SafeFade - 0.5f);
+		Profile.m_SafeFade = std::min(1.0f, Profile.m_SafeFade + 0.5f);
 	else
-		Profile.m_SafeFade = std::min(1.0f, Profile.m_SafeFade + 0.25f);
+		Profile.m_SafeFade = std::max(0.0f, Profile.m_SafeFade - 0.25f);
 	Profile.m_SafeFadeTick = PredTick;
 }
 
@@ -1050,7 +1044,9 @@ void CAtomInput::RecordPredictionError(const CGameClient &GameClient, int Client
 	const float TargetFade = std::clamp(1.0f - Strength * 0.65f * Impulse, 0.35f, 1.0f);
 	if(TargetFade < Profile.m_FeedbackFade)
 		Profile.m_FeedbackFade = TargetFade;
-	Profile.m_FeedbackDecayTick = Tick;
+	// Decay is measured in predicted ticks (the same clock UpdateFeedbackFade
+	// and ComputeTargetMs use), not in confirmed snapshot ticks.
+	Profile.m_FeedbackDecayTick = GameClient.Client()->PredGameTick(g_Config.m_ClDummy);
 }
 
 vec2 CAtomInput::SamplePos(const CGameClient &GameClient, int ClientId, float AmountMs, bool SafeGuard) const
@@ -1084,11 +1080,13 @@ vec2 CAtomInput::SamplePos(const CGameClient &GameClient, int ClientId, float Am
 	if(Fade <= 0.001f)
 		return Pos;
 
-	// Fade the speculative offset back to the regular predicted position
-	// instead of snapping to it on a hook/freeze transition. The overshoot
+	// Anchor the speculative offset smoothly to the regular predicted position
+	// on a hook/freeze state mismatch instead of snapping to it. The overshoot
 	// clamp is anisotropic: along the regular velocity the normal margin is
 	// allowed, sideways excursions (which the prediction rarely justifies)
 	// are kept much tighter and scaled independently from forward motion.
+	// Both the anchor weight and the relaxed clamp limits ease in with Fade,
+	// so Fade = 0 is the plain full speculative sample and Fade = 1 is anchored.
 	const vec2 Anchored = mix(Pos, RegularPos, Fade);
 	const vec2 Delta = Anchored - RegularPos;
 	const vec2 Vel = Client.m_RegularPredicted.m_Vel;
@@ -1098,8 +1096,8 @@ vec2 CAtomInput::SamplePos(const CGameClient &GameClient, int ClientId, float Am
 	const float BaseMaxPerp = std::max(10.0f, Speed * Sec * 0.35f + 8.0f);
 	const float RelaxedMaxParallel = std::max(96.0f, BaseMaxParallel * 2.0f + 48.0f);
 	const float RelaxedMaxPerp = std::max(48.0f, BaseMaxPerp * 2.0f + 24.0f);
-	const float MaxParallel = BaseMaxParallel + (RelaxedMaxParallel - BaseMaxParallel) * (1.0f - Fade);
-	const float MaxPerp = BaseMaxPerp + (RelaxedMaxPerp - BaseMaxPerp) * (1.0f - Fade);
+	const float MaxParallel = BaseMaxParallel + (RelaxedMaxParallel - BaseMaxParallel) * Fade;
+	const float MaxPerp = BaseMaxPerp + (RelaxedMaxPerp - BaseMaxPerp) * Fade;
 
 	vec2 Clamped = Delta;
 	if(Speed > 4.0f)
@@ -1140,20 +1138,6 @@ vec2 CAtomInput::FastInputPos(const CGameClient &GameClient, int ClientId) const
 	// visibly snap back, so use the plain Best-like sample there.
 	const bool SafeGuard = Local && g_Config.m_BclAtomInputSafe != 0;
 	return SamplePos(GameClient, ClientId, AmountMs, SafeGuard);
-}
-
-vec2 CAtomInput::ApplyToRenderedPos(const CGameClient &GameClient, int ClientId, vec2 BasePos) const
-{
-	if(!Others() || !IsActive())
-		return BasePos;
-
-	const float OthersMs = StabilizedAmountMs(GameClient, ClientId);
-	if(OthersMs <= 0.0f)
-		return BasePos;
-
-	const vec2 RegularPos = GameClient.m_aClients[ClientId].m_RegularPredicted.m_Pos;
-	const vec2 FastPos = SamplePos(GameClient, ClientId, OthersMs, false);
-	return BasePos + (FastPos - RegularPos);
 }
 
 bool CAtomInput::CheckNewInput(const CControls &Controls)

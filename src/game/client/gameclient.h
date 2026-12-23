@@ -848,6 +848,7 @@ public:
 	bool IsAncientInputMode() const; // bestclient-light
 	bool IsAtomInputMode() const; // bestclient-light
 	bool IsSnapshotInputMode() const; // bestclient-light
+	bool HasFastInput() const; // bestclient-light
 	void GetInputPrediction(float &OffsetTicks, int &SelfTicks, bool &AffectsOthers, int &OthersTicks) const; // bestclient-light
 	CNetObj_PlayerInput *SnapshotInputData(int Dummy); // bestclient-light
 	void SnapshotApplyOffset(int ClientId, int &Tick, float &Intra) const; // bestclient-light

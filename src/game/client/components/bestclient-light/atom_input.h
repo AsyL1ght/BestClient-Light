@@ -31,7 +31,6 @@ public:
 	bool Others() const;
 	int SelfTickOffset() const;
 	int OthersTickOffset() const;
-	float SelfAmountMs() const;
 	float OthersAmountMs() const;
 
 	CNetObj_PlayerInput &Input(int Dummy);
@@ -42,7 +41,6 @@ public:
 	void ApplyOffset(const CGameClient &GameClient, int ClientId, int &Tick, float &Intra) const;
 	bool TryGetPredPos(const CGameClient &GameClient, int ClientId, int Tick, float Intra, vec2 &OutPos) const;
 	vec2 FastInputPos(const CGameClient &GameClient, int ClientId) const;
-	vec2 ApplyToRenderedPos(const CGameClient &GameClient, int ClientId, vec2 BasePos) const;
 	void RecordPredictionError(const CGameClient &GameClient, int ClientId, vec2 PredictedPos, vec2 ActualPos, int Tick) const;
 
 private:
@@ -63,16 +61,15 @@ private:
 		int m_SmoothedTick = -1;
 		int m_LastDirection = 0;
 		int m_LastFlipTick = -1;
-		int m_LastHookTick = -1;
 		int m_FrozenUntilTick = -1;
-		int m_State = STATE_CRUISE;
 		int m_LastTick = -1;
 		int m_HookInactiveTicks = 0;
 		bool m_HookLatched = false;
 		bool m_WasFrozen = false;
-		// Safety fade: 1 = full guard, 0 = plain RegularPos. Falls fast on a
-		// predicted/regular state mismatch and recovers slowly afterwards.
-		float m_SafeFade = 1.0f;
+		// Safety anchor weight: 0 = full speculative Pos with the base
+		// overshoot limit, 1 = anchored at RegularPos with the relaxed limit.
+		// Rises on a predicted/regular state mismatch and decays afterwards.
+		float m_SafeFade = 0.0f;
 		int m_SafeFadeTick = -1;
 		// Acceleration damping: 1 = no damping, lower = quicker velocity
 		// changes shrink the target offset.
@@ -139,7 +136,6 @@ private:
 	mutable CAtomProfile m_aProfile[NUM_DUMMIES] = {};
 	bool m_HookAction = false;
 	bool m_FireAction = false;
-	mutable float m_aLastTargetMs[NUM_DUMMIES] = {};
 
 	// Per-client per-tick cache so the (potentially expensive) hook scan and
 	// EMA update run once per predicted tick instead of once per call site.
@@ -177,7 +173,7 @@ private:
 	mutable float m_HudTargetMs = 0.0f;
 	mutable float m_HudRawTargetMs = 0.0f;
 	mutable float m_HudSmoothedMs = 0.0f;
-	mutable float m_HudFade = 1.0f;
+	mutable float m_HudFade = 0.0f;
 	mutable float m_HudAccel = 1.0f;
 	mutable float m_HudFeedback = 1.0f;
 	mutable float m_HudError = 0.0f;
