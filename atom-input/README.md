@@ -118,19 +118,19 @@ Azure и Ancient.
 - Игру не убивать/не закрывать; перед копированием Release проверять
   `Get-Process DDNet`. Если игра запущена — exe заблокирован, оставить сборку
   в `build-release\DDNet.exe` и сообщить пользователю.
-- Текущее состояние `D:\SteamLibrary\steamapps\common\best-client-light`:
-  `DDNet.exe` = `c4fbf20` (этап 5, длина 7939584, SHA256
-  `2D3D5BE2…073400F6`), бэкап `DDNet.exe.bak-20261224-021156`; прежние бэкапы
-  `…bak-20261224-015736` (этап 4), `…bak-20261224-014204` (этап 3),
-  `…bak-20261224-013104` (этап 2), `…bak-20261224-004138` (этап 1). Файлы
-  переводов в `data\bestclient-light\languages\` в D: актуальны (бэкапы
-  `*.bak-20261224-021156`).
-- `a8401db` (фиксы Safety-fade/feedback/интеграции) **собран** в
-  `build-release\DDNet.exe` (длина 7939072, SHA256
-  `42F327B9…6DE74DE7AF`), но **ещё НЕ скопирован** в D: — во время сборки
-  `DDNet.exe` был запущен (PID 25568). При закрытой игре скопировать с
-  бэкапом `DDNet.exe.bak-<stamp>`, затем обновить переводы (код переводов не
-  менялся, но синхронизировать) и проверить `get-process DDNet` перед copy.
+- Текущее состояние `D:\SteamLibrary\steamapps\common\best-client-light`
+  (обновлено 2026-12-24 03:03, игра была закрыта): `DDNet.exe` = `a8401db`
+  (фиксы Safety-fade/feedback/интеграции, длина 7939072, SHA256
+  `42F327B95551CFF44447EB1D33D3F586B29051AFC5FB163887C5288DE74DE7AF`,
+  SHA256 источника и цели совпали). Бэкап перед заменой —
+  `DDNet.exe.bak-20261224-030352` (в нём этап 5 `c4fbf20`, 7939584, SHA256
+  `2D3D5BE2…073400F6`); прежние бэкапы: `…bak-20261224-021156` (перед этапом 5),
+  `…bak-20261224-015736` (перед этапом 4), `…bak-20261224-014204` (перед
+  этапом 3), `…bak-20261224-013104` (перед этапом 2), `…bak-20261224-004138`
+  (перед этапом 1).
+  Файлы переводов в `data\bestclient-light\languages\` в D: сверены —
+  `russian.txt` и `simplified_chinese.txt` совпадают с исходниками (SAME);
+  код переводов в `a8401db` не менялся.
 - Настройки пользователя (не менять без спроса): 35 мс, 35 мс others, hook off,
   accel 60%, adaptation 100%, turn 45, frozen 50, Smooth, safety off,
   HUD/debug выкл; новые опции (`Feedback`, `Dummy offset`, `Turn damping X`,
@@ -183,8 +183,8 @@ Azure и Ancient.
   - [x] Release этапа 3 (`4cff41b`) скопирован в D: (`DDNet.exe.bak-20261224-014204`, SHA256 совпали)
   - [x] Release этапа 4 (`142d099`) скопирован в D: (`DDNet.exe.bak-20261224-015736`, SHA256 совпали)
   - [x] Release этапа 5 (`c4fbf20`) скопирован в D: (`DDNet.exe.bak-20261224-021156`, SHA256 совпали)
-  - [x] Фиксы `a8401db`: Safety-fade, источник ошибки/шкала feedback, чистка, `HasFastInput`/один `GetFastInputPos`; Debug+Release собраны, код в git (`6bae073` — доки); Release в D: пока НЕ скопирован (игра запущена PID 25568 на момент обновления README)
-  - [ ] Ручные проверки `F1–F4` и перенос Release `a8401db` в D:
+  - [x] Фиксы `a8401db`: Safety-fade, источник ошибки/шкала feedback, чистка, `HasFastInput`/один `GetFastInputPos`; Debug+Release собраны, код в git (`6bae073` — доки); Release скопирован в D: 2026-12-24 03:03 при закрытой игре (`DDNet.exe.bak-20261224-030352`, SHA256 совпали)
+  - [ ] Ручные проверки `F1–F4` в игре
   - [ ] Следующая задача: официальный DDNet — клонировать `ddnet/ddnet`, выбрать объём (оптимизации ядра и/или Atom), см. `docs/08`
   - Осталось: in-game тесты/регресс (B/C/D/E/F), модульные тесты, `.clang-tidy`, автотест
     на демке (`docs/06`, `docs/08`)

@@ -89,8 +89,9 @@ Tick)`; сравнивается `m_aPredPos[Tick % 200]` (если `m_aPredTick
 после `a8401db`. `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
 `menus_bestclient-light.cpp` проходит; `git diff --check` чистый.
 `a8401db` собран в `build-release\DDNet.exe` (7939072 байт, SHA256
-`42F327B95551CFF44447EB1D33D3F586B29051AFC5FB163887C5288DE74DE7AF`), но в D:
-ещё не скопирован — на момент сборки `DDNet.exe` был запущен (PID 25568).
+`42F327B95551CFF44447EB1D33D3F586B29051AFC5FB163887C5288DE74DE7AF`) и
+**скопирован в D: 2026-12-24 03:03**, когда игра была закрыта (SHA256
+источника и цели совпали).
 
 Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - этап 2 (Hermite + damping + пресеты, `9ef1d85`) **скопирован 2026-12-24
@@ -108,9 +109,11 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   бэкап `DDNet.exe.bak-20261224-021156`, SHA256 совпали
   (`2D3D5BE2...073400F6`), длина 7939584; файлы переводов в D: тоже обновлены
   (`*.bak-20261224-021156`);
-- фиксы `a8401db`: **ещё не скопированы** (в `build-release\DDNet.exe`,
-  7939072 байт, SHA256 `42F327B9...8DE74DE7AF`); скопировать при закрытой игре
-  с бэкапом `DDNet.exe.bak-<stamp>` и сверкой SHA256.
+- фиксы `a8401db` **скопированы 2026-12-24 03:03**, когда игра была закрыта:
+  бэкап `DDNet.exe.bak-20261224-030352` (в нём был этап 5 `c4fbf20`, 7939584,
+  SHA256 `2D3D5BE2...073400F6`), SHA256 источника и цели совпали
+  (`42F327B9...8DE74DE7AF`), длина 7939072; файлы переводов в D: сверены —
+  совпадают с исходниками (не менялись).
 
 Осталось:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput,
