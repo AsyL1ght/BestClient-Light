@@ -37,6 +37,7 @@ Azure и Ancient.
 | [docs/08-implementation-progress.md](docs/08-implementation-progress.md) | Что уже реализовано в Atom (факт по коду) |
 | [docs/09-atom-v2-improvements.md](docs/09-atom-v2-improvements.md) | Улучшения v2: кэш на тик, плавный Safety-fade, Debug v2 (0/1/2) |
 | [docs/10-atom-stage1.md](docs/10-atom-stage1.md) | Этап 1: accel damping, анизотропный клэмп, умные «другие», HUD, команды `atom_*` |
+| [docs/11-atom-stage2.md](docs/11-atom-stage2.md) | Этап 2 (часть 1): Hermite-интерполяция по `m_aPredVel`, отдельные `Turn damp`/`Frozen damp`, переводы |
 
 ## Рабочее окружение
 
@@ -53,6 +54,7 @@ Azure и Ancient.
 
 | Коммит | Что сделано |
 |---|---|
+| `b226733` | Этап 2 (часть 1): `m_aPredVel[200]` + Hermite (interp 4), `TurnDamp`/`FrozenDamp`, UI 4 кнопки, переводы ru/zh |
 | `07f0997` | `fix(atom-input)`: `str_copy` вместо `str_format` без аргументов (иначе Release не собирался) |
 | `e9debb4` | Этап 1: accel damping, анизотропный клэмп, умные «другие», preinput-опция, HUD, команды `atom_*`, UI/поиск |
 | `23d8ce5` | v2: кэш расчёта на предсказанный тик, плавный Safety-fade, Debug 0/1/2 |
@@ -63,9 +65,10 @@ Azure и Ancient.
 Актуальные настройки Atom в игре:
 - `bcl_atom_input_amount` (0..100 мс, 0 = выкл), `bcl_atom_input_others`,
   `bcl_atom_input_others_amount`, `bcl_atom_input_hook`, `bcl_atom_input_hook_amount`,
-  `bcl_atom_input_adapt` (0..100%), `bcl_atom_input_accel` (0..100%, по умолч. 60),
-  `bcl_atom_input_interp` (1..3), `bcl_atom_input_safe`, `bcl_atom_input_preinput`,
-  `bcl_atom_input_hud`, `bcl_atom_input_debug` (0/1/2).
+  `bcl_atom_input_adapt` (0..100%), `bcl_atom_input_turn_damp` (0..100%, 45),
+  `bcl_atom_input_frozen_damp` (0..100%, 50), `bcl_atom_input_accel` (0..100%, 60),
+  `bcl_atom_input_interp` (1..4: Linear/Cubic/Smooth/Hermite), `bcl_atom_input_safe`,
+  `bcl_atom_input_preinput`, `bcl_atom_input_hud`, `bcl_atom_input_debug` (0/1/2).
 - Команды: `atom_status`, `atom_reset_stats`, `atom_dump` (`atom_stats.csv` в save).
 - Пресет-сюрприз: `%APPDATA%\DDNet\atom_surprise.cfg` и копия в папке клиента D:.
 
@@ -73,9 +76,15 @@ Azure и Ancient.
 - In-game ручные тесты/регресс (см. `docs/05-testing-and-validation.md` и `docs/06`),
   включая `fast_practice`, dummy, spectate, смену карты, `m_ReceivedPreInput=false`.
 - Модульные тесты, `.clang-tidy`; проверить вёрстку меню на разных масштабах UI.
-- Следующие этапы улучшений (не начаты): Hermite-интерполяция с `m_aPredVel`,
-  отдельные цели `turn/frozen/hook` вместо общей `Adapt`, пресеты/профиль dummy,
-  замкнутый контур по ошибке предсказания (телеметрия уже собирается debug/HUD).
+- Следующие этапы улучшений (не начаты): пресеты `Smooth / Balanced / Aggressive`,
+  профиль dummy, отдельные профили TURN по горизонтали/вертикали, плавное
+  включение hook-профиля, замкнутый контур по ошибке предсказания (телеметрия
+  уже собирается debug/HUD).
+- Release-копия в `D:\SteamLibrary\steamapps\common\best-client-light`:
+  в момент сборки этапа 2 игра была запущена (PID 24104), поэтому новый exe
+  остался в `build-release\DDNet.exe`. После выхода из игры скопировать его
+  в D: (с бэкапом `DDNet.exe.bak-<timestamp>` и сверкой SHA256) и заодно
+  обновить `data\bestclient-light\languages\russian.txt`/`simplified_chinese.txt`.
 
 ## Кратко об архитектуре
 
@@ -107,6 +116,8 @@ Azure и Ancient.
   - Реализованы ядро, интеграция, UI и локализация; Debug и Release собираются.
   - [x] Улучшения v2: кэш на тик, плавный Safety-fade, Debug 0/1/2 (`docs/09`)
   - [x] Этап 1: accel damping, анизотропный клэмп, умные «другие», HUD, `atom_*` (`docs/10`)
-  - [x] Release скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`
-  - Осталось: in-game тесты/регресс, модульные тесты, `.clang-tidy`, этапы 2–3
-    (`docs/06`, `docs/08`)
+  - [x] Этап 2 (часть 1): Hermite по `m_aPredVel`, `TurnDamp`/`FrozenDamp`, переводы (`docs/11`)
+  - [x] Release этапа 1 скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`
+  - [ ] Release этапа 2 скопировать в D: после закрытия игры (сейчас она запущена)
+  - Осталось: in-game тесты/регресс, модульные тесты, `.clang-tidy`, оставшиеся
+    пункты этапов 2–3 (`docs/06`, `docs/08`)

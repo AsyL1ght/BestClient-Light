@@ -10,7 +10,7 @@
 
 ## Фаза 1. Каркас и конфиг (0.5 дня)
 - [x] `BC_INPUTS_ATOM` в `src/engine/shared/config.h`
-- [x] Переменные `BclAtomInput*` в `config_variables_bestclient-light.h` (сейчас 13: Amount, Others, OthersAmount, Hook, HookAmount, Adapt, Interp, Safe, Accel, PreInput, Debug, Hud + enum; см. `04`)
+- [x] Переменные `BclAtomInput*` в `config_variables_bestclient-light.h` (сейчас 15: Amount, Others, OthersAmount, Hook, HookAmount, Adapt, TurnDamp, FrozenDamp, Interp, Safe, Accel, PreInput, Debug, Hud; см. `04` и `11`)
 - [x] `atom_input.h` с объявлением класса и структур `CAtomProfile`
 - [x] `atom_input.cpp`: `IsActive`, `Amount`, `Others`, `TickMs`, `SelfTickOffset`,
       `OthersTickOffset`, `Input`, `OnReset`, `ResetActions`
@@ -87,13 +87,12 @@
 - [x] Release-сборка и копирование в `D:\SteamLibrary\steamapps\common\best-client-light` (бэкап `DDNet.exe.bak-20261224-004138`)
 - [x] Исправлен Release-only `str_format` без аргументов → `str_copy` (`07f0997`)
 - [ ] Ручная проверка новых фич в игре (HUD, команды, accel, clamp, other states, preinput)
+- [x] Этап 2 (часть 1, `b226733`): Hermite-интерполяция по `m_aPredVel[200]` (`bcl_atom_input_interp 4`); `bcl_atom_input_turn_damp`/`bcl_atom_input_frozen_damp` (0..100%, 45/50); UI 4 кнопки/Sliders; переводы ru/zh; Release собран (в D: не скопирован — игра запущена)
+- [ ] Ручная проверка Hermite и Turn/Frozen damping в игре (B1–B7 в `05`)
 
 ## Идеи на после v1 / этапы 2–3 (не начаты)
-- [ ] Этап 2: Hermite/Catmull-Rom с `m_aPredVel` (сейчас интерполяция только по двум точкам)
-- [ ] Этап 2: отдельные цели для `turn`/`frozen`/`hook` вместо общей `Adaptation`
 - [ ] Этап 2: пресеты `Smooth / Balanced / Aggressive`, профиль dummy
+- [ ] Этап 2: отдельные профили TURN по горизонтали/вертикали (сейчас один `Turn damping` на все TURN)
+- [ ] Этап 2: плавное включение hook-профиля с индивидуальной скоростью EMA
 - [ ] Этап 3: замкнутый контур по ошибке предсказания (телеметрия уже есть: debug stats, HUD, `atom_dump`)
-- [ ] Учёт RTT/джиттера (сигнал `m_ReceivedPreInput` + статистика сети) для автоматической поправки цели
-- [ ] Отдельные профили для `TURN` по горизонтали/вертикали (сейчас снижение только при вертикальном доминировании)
-- [ ] Плавное включение hook-профиля с индивидуальной скоростью EMA
 - [ ] Автотест-сравнение режимов на записанной демке (метрики скачков/возвратов)

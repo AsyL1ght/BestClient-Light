@@ -164,6 +164,11 @@ return BasePos + (FastPos - RegularPos);
 
 Подробная таблица и UI — в `04-config-and-ui.md`. Кратко:
 
+> Исходная таблица v1. К 2026-12-24 добавлены `BclAtomInputAccel`,
+> `BclAtomInputTurnDamp`, `BclAtomInputFrozenDamp`, `BclAtomInputPreInput`,
+> `BclAtomInputHud`; `BclAtomInputDebug` расширен до 0..2, а `BclAtomInputInterp`
+> до 4 (Hermite по `m_aPredVel`) — см. `04`, `10`, `11`.
+
 | Переменная | Скрипт | По умолчанию | Диапазон | Смысл |
 |---|---|---|---|---|
 | `BclAtomInputAmount` | `bcl_atom_input_amount` | 0 | 0..100 | Базовое смещение для себя, мс (0 = выкл) |
@@ -172,9 +177,9 @@ return BasePos + (FastPos - RegularPos);
 | `BclAtomInputHook` | `bcl_atom_input_hook` | 1 | 0..1 | Отдельный hook-профиль |
 | `BclAtomInputHookAmount` | `bcl_atom_input_hook_amount` | 37 | 1..100 | Смещение при хуке, мс |
 | `BclAtomInputAdapt` | `bcl_atom_input_adapt` | 100 | 0..100 | Сила адаптации (0 = фиксированный offset) |
-| `BclAtomInputInterp` | `bcl_atom_input_interp` | 3 | 1..3 | Интерполяция: 1 Linear, 2 Cubic, 3 Smooth |
-| `BclAtomInputSafe` | `bcl_atom_input_safe` | 1 | 0..1 | Защита от вылетов и смена состояния → RegularPos |
-| `BclAtomInputDebug` | `bcl_atom_input_debug` | 0 | 0..1 | Отладочный вывод состояния в консоль/оверлей |
+| `BclAtomInputInterp` | `bcl_atom_input_interp` | 3 | 1..4 | Интерполяция: 1 Linear, 2 Cubic, 3 Smooth, 4 Hermite |
+| `BclAtomInputSafe` | `bcl_atom_input_safe` | 1 | 0..1 | Защита от вылетов и смена состояния → плавный Safety-fade/RegularPos |
+| `BclAtomInputDebug` | `bcl_atom_input_debug` | 0 | 0..2 | Отладочный вывод: 1 периодический, 2 + события |
 
 ## 7. Нефункциональные требования
 

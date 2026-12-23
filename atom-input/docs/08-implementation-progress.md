@@ -3,46 +3,63 @@
 Обновлено: 2026-12-24. Ниже журнал по датам: ранние записи (с 2026-12-15)
 оставлены как история; актуальные изменения — в разделе «Актуальное состояние».
 
-## Актуальное состояние (2026-12-24)
+## Актуальное состояние (2026-12-24, после этапа 2.1)
 
 Ветка `feature/atom-input` в `C:\Users\AsyL1ght\Documents\BestClient-Light`;
 последние коммиты:
 
 | Коммит | Содержание |
 |---|---|
+| `b226733` | Этап 2.1: `m_aPredVel[200]` + Hermite (`interp 4`), `TurnDamp`/`FrozenDamp`, UI 4 кнопки/слайдеры, переводы ru/zh |
 | `07f0997` | `str_copy` вместо `str_format` без аргументов (Release `static_assert`) |
 | `e9debb4` | Этап 1: `UpdateAccelFade`, анизотропный клэмп, умные «другие», `bcl_atom_input_preinput`, HUD (`OnRender`), команды `atom_*`, UI/поиск |
 | `23d8ce5` | v2: `m_aCachedAmountMs` на тик+конфиг, `m_SafeFade` вместо снэпа, Debug 0/1/2 |
-| `4af7aaf` | fix вёрстки: `InputsFieldLines` Atom 10/9 (сейчас 13/12 после этапа 1) |
+| `4af7aaf` | fix вёрстки: `InputsFieldLines` Atom 10/9 (после этапа 1 — 13/12, после 2.1 — 15/14) |
 | `8bfd464` | базовая реализация Atom + интеграция + UI + docs в `atom-input/` |
 | `8553aac` | `CMakeLists.txt`: `synchronization.lib` для Rust std 1.100 + MSVC (без него падала линковка) |
 
-Конфиг (13 переменных): `bcl_atom_input_{amount, others, others_amount, hook,
-hook_amount, adapt, interp, safe, accel, preinput, debug, hud}`; из них
-`amount` (0..100 мс, 0=выкл), `accel` (0..100%, 60), `debug` (0..2), `hud` (0..1),
-`preinput` (0..1). Команды: `atom_status`, `atom_reset_stats`, `atom_dump` →
-`atom_stats.csv`. HUD — `CAtomInput::OnRender`, панель 122×37 в 300-height
-(только при `hud=1` и активном Atom; рисует состояние, полоски target/smoothed,
-`OK/INVALID/CLAMP`, fade, accel, raw; при debug>0 — `inv %`, transitions, tick).
+Конфиг (15 переменных): `bcl_atom_input_{amount, others, others_amount, hook,
+hook_amount, adapt, turn_damp, frozen_damp, interp, safe, accel, preinput,
+debug, hud}`; из них `amount` (0..100 мс, 0=выкл), `turn_damp` (45), `frozen_damp`
+(50), `adapt` (0..100%, 100), `accel` (0..100%, 60), `interp` (1..4, 3 = Smooth,
+4 = Hermite), `debug` (0..2), `hud` (0..1), `preinput` (0..1).
+Команды: `atom_status`, `atom_reset_stats`, `atom_dump` → `atom_stats.csv`.
+HUD — `CAtomInput::OnRender`, панель 122×37 в 300-height (только при `hud=1` и
+активном Atom; состояние, полоски target/smoothed, `OK/INVALID/CLAMP`, fade,
+accel, raw; при debug>0 — `inv %`, transitions, tick).
 
-Сборка: `scripts/build-client.ps1` (`-Config Debug|Release`); обе проходят.
-Release лежит в `build-release\DDNet.exe` и скопирован в
-`D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe` (бэкап
-`DDNet.exe.bak-20261224-004138`). `clang-format --dry-run --Werror` по
-`atom_input.h/.cpp` и `menus_bestclient-light.cpp` проходит; `git diff --check`
-чистый. Прежние версии exe в D: — `DDNet.exe.bak-*` от 15/21/22/24 декабря.
+Hermite: скорости `CCharacterCore::m_Vel` пишутся в `m_aPredVel[Tick % 200]`
+при каждой записи `m_aPredPos` (5 точек: 3 в `gameclient.cpp`, 2 в
+`fast_practice.cpp`); `InterpolateWithVel` выбирает Hermite при `interp == 4`
+в `IsValidPredSample`, `SamplePos` и fallback `FastInputPos`. Остальные режимы
+интерполяции не изменены. Переводы `russian.txt`/`simplified_chinese.txt`
+дополнены (секции `[BestClient Light]`).
+
+Сборка: `scripts/build-client.ps1` (`-Config Debug|Release`); обе проходят
+после `b226733`. `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
+`menus_bestclient-light.cpp` проходит; `git diff --check` чистый.
+**Release-копия в `D:\SteamLibrary\steamapps\common\best-client-light` от
+этапа 2.1 ещё НЕ скопирована:** игра запущена (PID 24104 на момент сборки),
+не убивать. Прежняя копия в D: — от этапа 1 (`e9debb4`+`07f0997`), бэкап
+`DDNet.exe.bak-20261224-004138`. Копировать новый exe после закрытия игры
+(бэкап `DDNet.exe.bak-<timestamp>`, сверка SHA256) + обновить файлы
+переводов в `D:\...\best-client-light\data\bestclient-light\languages\`.
 
 Осталось:
-- Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput), сценарии
-  `05-testing-and-validation.md`, регресс 9 режимов + Off, dummy/spectate/practice/
-  map change, вёрстка UI на разных масштабах, `.clang-tidy`, модульные тесты.
-- Этапы 2–3 (см. `06` и `10`): Hermite с `m_aPredVel`, отдельные цели
-  turn/frozen/hook, пресеты/dummy-профиль, замкнутый контур по ошибке.
-- Документация в `C:\Users\AsyL1ght\Documents\BestClient-Light\atom-input\`:
-  копия 01–08 там есть, 09–10 и обновления README/04/06/08 есть только в
-  `C:\Users\AsyL1ght\Documents\atom-input` (синхронизировать при необходимости).
+- Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput, а также
+  Hermite и Turn/Frozen damping — B1–B7 в `05-testing-and-validation.md`),
+  регресс 9 режимов + Off, dummy/spectate/practice/map change, вёрстка UI на
+  разных масштабах, `.clang-tidy`, модульные тесты.
+- Оставшиеся пункты этапов 2–3 (см. `06` и `11`): пресеты
+  `Smooth / Balanced / Aggressive`, профиль dummy, отдельные профили TURN
+  по горизонтали/вертикали, плавное включение hook-профиля, замкнутый контур
+  по ошибке предсказания, автотест на демке.
+- Документация синхронизирована между `C:\Users\AsyL1ght\Documents\atom-input`
+  и `BestClient-Light\atom-input\` (после каждого обновления копировать и
+  коммитить в оба репозитория).
 - Пользовательский пресет `atom_surprise.cfg` в `%APPDATA%\DDNet` и папке клиента
-  (значения 47/16/21 мс, debug 1, интерполяция smooth) — не менять без спроса.
+  и текущие настройки пользователя (35 мс, 35 мс others, hook off, accel 60%,
+  adaptation 100%, interp Smooth, safety off) — не менять без спроса.
 
 ## Итог
 
