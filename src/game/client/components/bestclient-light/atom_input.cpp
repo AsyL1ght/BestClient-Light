@@ -242,7 +242,7 @@ void CAtomInput::ConResetStats()
 void CAtomInput::ConDump()
 {
 	char aPath[64];
-	str_format(aPath, sizeof(aPath), "atom_stats.csv");
+	str_copy(aPath, "atom_stats.csv");
 	IOHANDLE File = Storage()->OpenFile(aPath, IOFLAG_WRITE, IStorage::TYPE_SAVE);
 	if(!File)
 	{
@@ -250,7 +250,8 @@ void CAtomInput::ConDump()
 		return;
 	}
 	char aBuf[256];
-	int Len = str_format(aBuf, sizeof(aBuf), "metric,value\n");
+	str_copy(aBuf, "metric,value\n");
+	int Len = str_length(aBuf);
 	io_write(File, aBuf, Len);
 	Len = str_format(aBuf, sizeof(aBuf), "mode,%d\n", g_Config.m_BclInputs);
 	io_write(File, aBuf, Len);
