@@ -130,6 +130,41 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   feedback 0, adaptation 100%, turn 45, frozen 50, dummy 0, turn X 0,
   smooth 0, interp Smooth, safety off) — не менять без спроса.
 
+## Официальный DDNet (следующая задача после Atom, не начата)
+
+Пользователь: «а затем уже сохраним в гит и пойдём менять официальный клиент».
+После `a8401db`/`6bae073` (клиент) и `429fa69` (`atom-input`) исходников DDNet в
+рабочей папке НЕТ: в `D:\SteamLibrary\steamapps\common\DDraceNetwork` только
+установленная игра. Предложено клонировать `https://github.com/ddnet/ddnet` в
+`Documents\ddnet-official` и подтвердить объём: (а) оптимизации/чистка ядра или
+(б) плюс перенос Atom целиком. Кандидаты — ниже:
+
+1. `CClient::GetInput` — скан 200 слотов на каждый вызов (`client.cpp:460-474`,
+   апстримный `TODO: OPT`), ×2 (main/dummy) на тик; доступ по `Tick % N` с
+   проверкой `m_Tick == Tick`, fallback на скан.
+2. Магическое `200`: кольца `m_aInputs`, `m_aPredPos/m_aPredVel/m_aPredTick`
+   (`gameclient.cpp:3428-3432, 4603-4680`, `fast_practice.cpp:1365`,
+   `client.cpp:465,528`) → именованные константы, helper `PredSlot(Tick)`.
+3. Диспетчер режимов ввода: 5 развилок в `gameclient.cpp` (`GetInputPrediction`,
+   `SnapshotInputData`, `SnapshotApplyOffset`, `SnapshotTryGetPredPos`,
+   `GetFastInputPos`, `UpdateRenderedCharacters`) и знание о 10 режимах в
+   `client.cpp:3075-3085` (в форке уже вынесено в `CGameClient::HasFastInput()`,
+   `a8401db`); `BclInputs::AnyOthers()/ImmediateOthers()` не знают Atom/Ancient.
+4. `OnPredict` (`gameclient.cpp:3157+`): цикл `GameTick+1..FinalTickSelf` с
+   `CopyWorld/CopyWorldClean` на каждый репредикт (+до 5 тиков с Atom) — сначала
+   профилировать, затем кэш/переигрывание хвоста.
+5. `SendInput` (`client.cpp:386-453`): лишние `mem_copy` через `aSendData`,
+   поштучная упаковка, dummy-воркэраунд `Force`.
+6. Sub-tick ввод: `ClSubTickAiming`-костыли в `binds.cpp`, `controls.cpp`,
+   `atom_input.cpp`, `ancient/azure/cloud/light_input.cpp` → единая очередь
+   событий ввода с таймстемпами.
+7. `PredictionMargin()` (`client.cpp:5676-5679`) — константа 10 мс + кастомный
+   `TcSmoothPredictionMargin` → адаптивный margin по RTT/jitter.
+8. Правила/лицензии: не добавлять аимбот/автохук/автоматизацию; предсказание —
+   клиентская серая зона (правила конкретных серверов); сохранять notice
+   (DDNet — zlib-подобная, BestClient-Light — MIT); установленный
+   `D:\...\DDraceNetwork\DDNet.exe` не трогать без явной просьбы.
+
 ## Итог
 
 > Историческая запись о базовой реализации v1 (2026-12-15). Актуальное
