@@ -10,6 +10,7 @@
 
 | Коммит | Содержание |
 |---|---|
+| `ff21b6c` | `BclPrediction::Slot()` в `ancient_input.cpp`, `azure_input.cpp`, `cloud_input.cpp`, `light_input.cpp`, `tclient/trails.cpp`; чистка `Slot((X))` → `Slot(X)` |
 | `98bc307` | `BclPrediction::RING_SIZE=200`/`Slot(Tick)` в `gameclient.h`; все `% 200` колец предсказания/`m_aPreInputs` заменены в `gameclient.cpp`, `atom_input.cpp`, `fast_practice.cpp`; `SendInput`: `PrepareInputForSend` вызывается in-place над слотом `m_aInputs`, временный `aSendData` и два `mem_copy` удалены |
 | `a143d08` | Наблюдение из игры: `atom_status` показывал `OFF/tick=-1`, а при `feedback 0` — `error_samples=0`. Теперь `m_Hud*` обновляются всегда для локального Atom (не только при HUD/debug), а `RecordPredictionError` считает статистику ошибки и `LastErrorUnits` независимо от debug и `Error feedback` (сила feedback влияет только на `fb`) |
 | `e3282d8` | Оптимизации/чистка: `CClient::GetInput` — O(1) lookup `m_aInputLookup` по точному тику (с валидацией и прежним линейным fallback); lookup обновляется в `SendInput`, сбрасывается в `OnEnterGame`; `INPUT_RING_SIZE=200`; `NETMSG_INPUTTIMING` тоже через lookup; `ConfigStamp(GameClient)` + `m_ClPredictDummy` + `m_ReceivedPreInput`; `DebugOutput` копит статистику при `debug 0` (вывод только при `>0`); подписи чекбоксов Light/Atom `Hook amount` → `Hook logic` (слайдер не тронут), поиск и ru/zh |
@@ -136,6 +137,9 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   бэкап `DDNet.exe.bak-20261224-035006` (в нём `a143d08`, 7939584, SHA256
   `23CB60AD...EBCAF99B`), SHA256 источника и цели совпали
   (`0146EA35...6589A24D`), длина 7939584; переводы не менялись.
+- `ff21b6c` собран в `build-release\DDNet.exe` (7939584, SHA256
+  `F39AC4B4...0E79B011`), в D: **ещё не скопирован** — игра запущена при
+  сборке (PID 25380); скопировать при закрытой игре с бэкапом и сверкой SHA256.
 
 Осталось:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput,

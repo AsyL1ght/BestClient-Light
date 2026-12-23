@@ -57,6 +57,7 @@ Azure и Ancient.
 
 | Коммит | Что сделано |
 |---|---|
+| `ff21b6c` | `BclPrediction::Slot()` применён в оставшихся `ancient/azure/cloud/light_input.cpp` и `tclient/trails.cpp` (там тоже были `m_aPredPos/m_aPredTick[.. % 200]`), лишние двойные скобки у `Slot((Tick - 1))` убраны |
 | `98bc307` | `BclPrediction::RING_SIZE=200`/`Slot(Tick)` для `m_aPredPos/m_aPredVel/m_aPredTick/m_aPreInputs` (заменены все `% 200` в `gameclient.cpp`, `atom_input.cpp`, `fast_practice.cpp`); `SendInput` — `PrepareInputForSend` in-place, убраны копии через `aSendData` и их `mem_copy` |
 | `a143d08` | Диагностика: поля `atom_status` (`m_Hud*`) обновляются на каждом локальном предсказанном тике независимо от `HUD overlay`/`debug`; `RecordPredictionError` копит `error_samples/avg/max` и `LastErrorUnits` независимо от `Error feedback`/`debug` (порог/feedback влияет только на `fb`) |
 | `e3282d8` | Ядро/UI: `CClient::GetInput` — O(1) lookup по `m_aInputLookup` (точный тик) с прежним линейным fallback; lookup обновляется в `SendInput`/сбрасывается в `OnEnterGame`; `INPUT_RING_SIZE=200` вместо магических чисел (включая `NETMSG_INPUTTIMING`); `ConfigStamp(GameClient)` учитывает `m_ClPredictDummy` и `m_ReceivedPreInput`; `DebugOutput` копит статистику и при `debug 0` (логи/event только при `debug > 0`); подписи чекбоксов Light/Atom `Hook amount` → `Hook logic` (слайдер `Hook amount` остался), поиск и переводы ru/zh |
@@ -192,6 +193,7 @@ DDNet отдельно, а продолжать улучшать upstream-фай
   - [x] `e3282d8`: O(1) `GetInput` + lookup, `INPUT_RING_SIZE`, статистика Atom при `debug 0` (до `a143d08` считалась только при `debug > 0`), `ConfigStamp` (`ClPredictDummy`/`ReceivedPreInput`), подписи `Hook logic` (UI/поиск/ru/zh); Debug+Release собраны; Release скопирован в D: 2026-12-24 03:21 при закрытой игре (`DDNet.exe.bak-20261224-032111`, переводы `*.bak-20261224-032111`, SHA256 совпали)
   - [x] `a143d08`: статус/телеметрия Atom без `debug`/feedback; Debug+Release собраны; Release скопирован в D: 2026-12-24 03:43 при закрытой игре (`DDNet.exe.bak-20261224-034322`, SHA256 совпали; переводы не менялись)
   - [x] `98bc307`: `BclPrediction::RING_SIZE`/`Slot`, `SendInput` без temp-копии; Debug+Release собраны; Release скопирован в D: 2026-12-24 03:50 при закрытой игре (`DDNet.exe.bak-20261224-035006`, SHA256 совпали; переводы не менялись)
+  - [ ] `ff21b6c`: единообразные `BclPrediction::Slot()` в ancient/azure/cloud/light/trails; Debug+Release собраны; Release в D: пока НЕ скопирован (игра запущена PID 25380; `build-release\DDNet.exe` 7939584, SHA256 `F39AC4B4…0E79B011`)
   - [ ] Ручные проверки `F1–F4`, `G1–G5`, `H1–H2` (пользователь: считать работающими без ручного теста) и `I1` (sanitи/регресс ввода)
   - [ ] Следующая задача: дальнейшие безопасные улучшения upstream-файлов в `BestClient-Light` (кольца `200`, `OnPredict`, `SendInput`, см. `docs/08`); отдельный клон официального DDNet не нужен (удалён)
   - Осталось: in-game тесты/регресс (B/C/D/E/F), модульные тесты, `.clang-tidy`, автотест
