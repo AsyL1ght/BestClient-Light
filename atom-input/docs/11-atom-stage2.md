@@ -1,6 +1,6 @@
 # 11. Atom — этап 2, часть 1: Hermite-интерполяция и отдельные damping состояний (сделано)
 
-Дата: 2026-12-24. Ветка клиента `feature/atom-input`, коммит клиента `b226733`.
+Дата: 2026-12-24. Ветка клиента `feature/atom-input`, коммиты клиента `b226733` (Hermite + отдельные damping) и `9ef1d85` (пресеты).
 
 ## Новые/изменённые настройки
 
@@ -58,34 +58,45 @@
   `Turn damping` и `Frozen damping` (0..100%, по умолчанию 45/50).
 - Ряд `Interpolation` расширен до 4 кнопок: `Linear`, `Cubic`, `Smooth`, `Hermite`
   (ширина кнопок пересчитана на 4 равные части).
-- `InputsFieldLines`: Atom = `15.0f` с hook / `14.0f` без hook.
+- В начале блока — ряд пресетов из 3 кнопок `Cautious / Balanced / Aggressive`
+  (`s_aAtomPresets`): каждая выставляет 9 профильных значений; активный пресет
+  подсвечивается при полном совпадении (`BestClientLightMatchingAtomPreset`),
+  тумблеры (others/preinput/safety/HUD/debug) не затрагиваются. Значения:
+  - Cautious: 28/28, hook off (30), accel 75, adapt 100, turn 50, frozen 55, Smooth;
+  - Balanced: 35/35, hook off (29), accel 60, adapt 100, turn 45, frozen 50, Smooth;
+  - Aggressive: 47/47, hook on (37), accel 45, adapt 100, turn 35, frozen 40, Smooth.
+  Текущие настройки пользователя со скриншота = Balanced.
+- `InputsFieldLines`: Atom = `16.0f` с hook / `15.0f` без hook.
 - `settings_search_catalog.inl`: добавлены записи `Turn damping`,
   `Frozen damping`; `Interpolation` уже был.
 - Переводы `data/bestclient-light/languages/russian.txt` и
   `simplified_chinese.txt`: добавлены секции `[BestClient Light]` для
   `Prediction offset`, `Others offset`, `Hook amount`, `Wait for preinput`,
   `Accel damping`, `Turn damping`, `Frozen damping`, `Interpolation`,
-  `Linear`, `Cubic`, `Smooth`, `Hermite`, `HUD overlay`.
+  `Linear`, `Cubic`, `Smooth`, `Hermite`, `HUD overlay`, `Cautious`, `Balanced`,
+  `Aggressive`.
 
 ## 5. Сборка и состояние
 
 - Debug-сборка (`build-debug\DDNet.exe`) — успешно.
-- Release-сборка (`build-release\DDNet.exe`) — успешно.
+- Release-сборка (`build-release\DDNet.exe`) — успешно (после `9ef1d85`).
 - `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
   `menus_bestclient-light.cpp` — чисто; `git diff --check` чистый.
 - **Release НЕ скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`:**
-  на момент сборки у пользователя запущена игра (PID 24104, путь
-  `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe`). Игру не трогать.
-  После её закрытия скопировать `build-release\DDNet.exe` с бэкапом
-  `DDNet.exe.bak-<timestamp>` и проверить SHA256. Также обновить в D: файлы
-  `data\bestclient-light\languages\russian.txt` и `simplified_chinese.txt`
-  (для русских/китайских подписей новых настроек).
+  на момент сборки у пользователя запущена игра (новый PID 16116, путь
+  `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe`; прежний PID
+  24104 закрыт). Игру не трогать. После её закрытия скопировать
+  `build-release\DDNet.exe` в D: с бэкапом `DDNet.exe.bak-<timestamp>` и сверить
+  SHA256. Файлы переводов `russian.txt`/`simplified_chinese.txt` уже обновлены
+  в `D:\...\best-client-light\data\bestclient-light\languages\` (с бэкапами
+  `*.bak-<timestamp>`, SHA256 совпали) — подхватятся при следующем запуске.
 
 ## 6. Что осталось (этап 2/3)
 
-- [ ] Пресеты `Smooth / Balanced / Aggressive`, профиль dummy.
+- [x] Пресеты `Cautious / Balanced / Aggressive` (`9ef1d85`)
+- [ ] Профиль dummy
 - [ ] Замкнутый контур по ошибке предсказания (телеметрия: debug stats, HUD, `atom_dump`).
 - [ ] Отдельные профили TURN по горизонтали/вертикали.
 - [ ] Плавное включение hook-профиля с индивидуальной EMA.
-- [ ] Ручные тесты Hermite и Turn/Frozen damping в игре (B1–B5 в `05-testing-and-validation.md`).
+- [ ] Ручные тесты Hermite, Turn/Frozen damping и пресетов в игре (B1–B8 в `05-testing-and-validation.md`).
 - [ ] Модульные тесты, `.clang-tidy`, автотест на записанной демке.

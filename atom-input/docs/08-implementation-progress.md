@@ -10,6 +10,7 @@
 
 | Коммит | Содержание |
 |---|---|
+| `9ef1d85` | Пресеты Atom `Cautious/Balanced/Aggressive` (9 профильных значений, активный подсвечивается), `InputsFieldLines` 16/15, переводы пресетов |
 | `b226733` | Этап 2.1: `m_aPredVel[200]` + Hermite (`interp 4`), `TurnDamp`/`FrozenDamp`, UI 4 кнопки/слайдеры, переводы ru/zh |
 | `07f0997` | `str_copy` вместо `str_format` без аргументов (Release `static_assert`) |
 | `e9debb4` | Этап 1: `UpdateAccelFade`, анизотропный клэмп, умные «другие», `bcl_atom_input_preinput`, HUD (`OnRender`), команды `atom_*`, UI/поиск |
@@ -39,21 +40,23 @@ Hermite: скорости `CCharacterCore::m_Vel` пишутся в `m_aPredVel[
 после `b226733`. `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
 `menus_bestclient-light.cpp` проходит; `git diff --check` чистый.
 **Release-копия в `D:\SteamLibrary\steamapps\common\best-client-light` от
-этапа 2.1 ещё НЕ скопирована:** игра запущена (PID 24104 на момент сборки),
-не убивать. Прежняя копия в D: — от этапа 1 (`e9debb4`+`07f0997`), бэкап
-`DDNet.exe.bak-20261224-004138`. Копировать новый exe после закрытия игры
-(бэкап `DDNet.exe.bak-<timestamp>`, сверка SHA256) + обновить файлы
-переводов в `D:\...\best-client-light\data\bestclient-light\languages\`.
+этапа 2 (с пресетами) ещё НЕ скопирована:** игра запущена (сначала PID 24104,
+затем 16116 на момент проверок), не убивать. Прежняя копия в D: — от этапа 1
+(`e9debb4`+`07f0997`), бэкап `DDNet.exe.bak-20261224-004138`. Копировать
+новый exe после закрытия игры (бэкап `DDNet.exe.bak-<timestamp>`, сверка
+SHA256). Файлы переводов `russian.txt`/`simplified_chinese.txt` в
+`D:\...\best-client-light\data\bestclient-light\languages\` уже обновлены
+(бэкапы `*.bak-*`, SHA256 совпали) — подхватятся при следующем запуске.
 
 Осталось:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput, а также
   Hermite и Turn/Frozen damping — B1–B7 в `05-testing-and-validation.md`),
   регресс 9 режимов + Off, dummy/spectate/practice/map change, вёрстка UI на
   разных масштабах, `.clang-tidy`, модульные тесты.
-- Оставшиеся пункты этапов 2–3 (см. `06` и `11`): пресеты
-  `Smooth / Balanced / Aggressive`, профиль dummy, отдельные профили TURN
-  по горизонтали/вертикали, плавное включение hook-профиля, замкнутый контур
-  по ошибке предсказания, автотест на демке.
+- Оставшиеся пункты этапов 2–3 (см. `06` и `11`): профиль dummy, отдельные
+  профили TURN по горизонтали/вертикали, плавное включение hook-профиля,
+  замкнутый контур по ошибке предсказания, автотест на демке. Пресеты уже
+  сделаны (`9ef1d85`).
 - Документация синхронизирована между `C:\Users\AsyL1ght\Documents\atom-input`
   и `BestClient-Light\atom-input\` (после каждого обновления копировать и
   коммитить в оба репозитория).

@@ -145,12 +145,26 @@ else if(InputsMode == BC_INPUTS_ATOM)
 ## 6. Актуальное состояние UI (реализовано к 2026-12-24)
 
 - Блок Inputs → Atom содержит строки:
+  `Cautious / Balanced / Aggressive` (пресеты),
   `Prediction offset`, `Others offset`, `Atom input others`,
   `Wait for preinput`, `Hook amount` (чекбокс) + `Hook amount` (слайдер при hook),
   `Accel damping`, `Adaptation`, `Turn damping`, `Frozen damping`,
   `Interpolation` (лейбл + ряд из 4 кнопок Linear / Cubic / Smooth / Hermite),
   `Safety`, `HUD overlay`, `Debug`.
-- `InputsFieldLines` для Atom = `15.0f` с hook / `14.0f` без hook.
+- `InputsFieldLines` для Atom = `16.0f` с hook / `15.0f` без hook.
+- Пресеты (`BestClientLightApplyAtomPreset`, таблица `s_aAtomPresets`) меняют
+  только 9 настроек профиля; активный пресет подсвечивается, если все 9
+  совпадают (`BestClientLightMatchingAtomPreset`). Значения:
+
+| Пресет | Amount | Others | Hook | HookAmount | Accel | Adapt | TurnDamp | FrozenDamp | Interp |
+|---|---|---|---|---|---|---|---|---|---|
+| `Cautious` | 28 | 28 | 0 | 30 | 75 | 100 | 50 | 55 | 3 (Smooth) |
+| `Balanced` | 35 | 35 | 0 | 29 | 60 | 100 | 45 | 50 | 3 (Smooth) |
+| `Aggressive` | 47 | 47 | 1 | 37 | 45 | 100 | 35 | 40 | 3 (Smooth) |
+
+  Тумблеры `Atom input others`, `Wait for preinput`, `Safety`, `HUD overlay`,
+  `Debug` пресеты не меняют. Текущие настройки пользователя (35/35, hook off,
+  accel 60, turn 45, frozen 50) совпадают с `Balanced`.
 - `Debug` — циклический чекбокс 0 → 1 → 2 → 0 (через локальный уровень и
   `% 3`, а не xor, чтобы 2 не превращалось в 3).
 - В `settings_search_catalog.inl` записи Atom: `Prediction offset`, `Others offset`,
@@ -166,5 +180,5 @@ else if(InputsMode == BC_INPUTS_ATOM)
   `simplified_chinese.txt` дополнены секциями `[BestClient Light]` для
   `Prediction offset`, `Others offset`, `Hook amount`, `Wait for preinput`,
   `Accel damping`, `Turn damping`, `Frozen damping`, `Interpolation`,
-  `Linear`, `Cubic`, `Smooth`, `Hermite`, `HUD overlay`. При копировании
-  Release в D: обновить и эти файлы данных (не только exe).
+  `Linear`, `Cubic`, `Smooth`, `Hermite`, `HUD overlay`, `Cautious`, `Balanced`,
+  `Aggressive`. При копировании Release в D: обновить и эти файлы данных (не только exe).

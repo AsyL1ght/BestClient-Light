@@ -88,10 +88,11 @@
 - [x] Исправлен Release-only `str_format` без аргументов → `str_copy` (`07f0997`)
 - [ ] Ручная проверка новых фич в игре (HUD, команды, accel, clamp, other states, preinput)
 - [x] Этап 2 (часть 1, `b226733`): Hermite-интерполяция по `m_aPredVel[200]` (`bcl_atom_input_interp 4`); `bcl_atom_input_turn_damp`/`bcl_atom_input_frozen_damp` (0..100%, 45/50); UI 4 кнопки/Sliders; переводы ru/zh; Release собран (в D: не скопирован — игра запущена)
-- [ ] Ручная проверка Hermite и Turn/Frozen damping в игре (B1–B7 в `05`)
+- [x] Этап 2: пресеты `Cautious / Balanced / Aggressive` (`9ef1d85`, `BestClientLightApplyAtomPreset`), `InputsFieldLines` Atom 16/15, переводы пресетов
+- [ ] Ручная проверка Hermite, Turn/Frozen damping и пресетов в игре (B1–B8 в `05`)
 
 ## Идеи на после v1 / этапы 2–3 (не начаты)
-- [ ] Этап 2: пресеты `Smooth / Balanced / Aggressive`, профиль dummy
+- [ ] Этап 2: профиль dummy
 - [ ] Этап 2: отдельные профили TURN по горизонтали/вертикали (сейчас один `Turn damping` на все TURN)
 - [ ] Этап 2: плавное включение hook-профиля с индивидуальной скоростью EMA
 - [ ] Этап 3: замкнутый контур по ошибке предсказания (телеметрия уже есть: debug stats, HUD, `atom_dump`)

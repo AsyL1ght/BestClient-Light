@@ -54,6 +54,7 @@ Azure и Ancient.
 
 | Коммит | Что сделано |
 |---|---|
+| `9ef1d85` | Пресеты Atom `Cautious / Balanced / Aggressive` (ряд кнопок в меню), переводы |
 | `b226733` | Этап 2 (часть 1): `m_aPredVel[200]` + Hermite (interp 4), `TurnDamp`/`FrozenDamp`, UI 4 кнопки, переводы ru/zh |
 | `07f0997` | `fix(atom-input)`: `str_copy` вместо `str_format` без аргументов (иначе Release не собирался) |
 | `e9debb4` | Этап 1: accel damping, анизотропный клэмп, умные «другие», preinput-опция, HUD, команды `atom_*`, UI/поиск |
@@ -76,8 +77,11 @@ Azure и Ancient.
 - In-game ручные тесты/регресс (см. `docs/05-testing-and-validation.md` и `docs/06`),
   включая `fast_practice`, dummy, spectate, смену карты, `m_ReceivedPreInput=false`.
 - Модульные тесты, `.clang-tidy`; проверить вёрстку меню на разных масштабах UI.
-- Следующие этапы улучшений (не начаты): пресеты `Smooth / Balanced / Aggressive`,
-  профиль dummy, отдельные профили TURN по горизонтали/вертикали, плавное
+- Пресеты Atom в UI (ряд `Cautious / Balanced / Aggressive`): меняют только 9
+  настроек профиля (Amount, OthersAmount, Hook, HookAmount, Accel, Adapt,
+  TurnDamp, FrozenDamp, Interp); тумблеры others/safety/HUD/preinput/debug не трогают.
+- Следующие этапы улучшений (не начаты): профиль dummy, отдельные профили TURN
+  по горизонтали/вертикали (сейчас один `Turn damping` на все TURN), плавное
   включение hook-профиля, замкнутый контур по ошибке предсказания (телеметрия
   уже собирается debug/HUD).
 - Release-копия в `D:\SteamLibrary\steamapps\common\best-client-light`:
@@ -117,7 +121,8 @@ Azure и Ancient.
   - [x] Улучшения v2: кэш на тик, плавный Safety-fade, Debug 0/1/2 (`docs/09`)
   - [x] Этап 1: accel damping, анизотропный клэмп, умные «другие», HUD, `atom_*` (`docs/10`)
   - [x] Этап 2 (часть 1): Hermite по `m_aPredVel`, `TurnDamp`/`FrozenDamp`, переводы (`docs/11`)
+  - [x] Этап 2: пресеты `Cautious / Balanced / Aggressive` (`docs/11`)
   - [x] Release этапа 1 скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`
-  - [ ] Release этапа 2 скопировать в D: после закрытия игры (сейчас она запущена)
+  - [ ] Release этапа 2 (с пресетами) скопировать в D: после закрытия игры (сейчас она запущена)
   - Осталось: in-game тесты/регресс, модульные тесты, `.clang-tidy`, оставшиеся
     пункты этапов 2–3 (`docs/06`, `docs/08`)
