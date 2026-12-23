@@ -88,9 +88,10 @@ const float MoveBaseMs = RawBaseMs * AccelFade * FeedbackFade;
   `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe`
   (бэкап `DDNet.exe.bak-20261224-013104`, SHA256 совпали) — это
   `f3aec50`/`9ef1d85`. Файлы переводов там уже обновлены.
-- **Release с `4cff41b` в D: ещё не скопирован:** во время сборки игра снова
-  запущена (PID 19476, `D:\...\best-client-light\DDNet.exe`). После закрытия
-  игры скопировать `build-release\DDNet.exe` с бэкапом и сверкой SHA256.
+- Release с `4cff41b` скопирован в D: после закрытия игры: бэкап
+  `DDNet.exe.bak-20261224-014204`, SHA256 источника и цели совпали
+  (`EB1F1000...CBF61FE`), длина 7 934 976. Файлы переводов в D: обновлены
+  (с бэкапами `*.bak-20261224-014204`, SHA256 совпали).
 
 ## Что осталось (этапы 2–3)
 

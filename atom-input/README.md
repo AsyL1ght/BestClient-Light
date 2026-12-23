@@ -131,6 +131,6 @@ Azure и Ancient.
   - [x] Этап 3: замкнутый контур по ошибке предсказания (`docs/12`, коммит `4cff41b`)
   - [x] Release этапа 1 скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`
   - [x] Release этапа 2 (Hermite/damping/пресеты) скопирован в D: (`DDNet.exe.bak-20261224-013104`)
-  - [ ] Release этапа 3 (`4cff41b`) скопировать в D: после закрытия игры (сейчас она запущена)
+  - [x] Release этапа 3 (`4cff41b`) скопирован в D: (`DDNet.exe.bak-20261224-014204`, SHA256 совпали)
   - Осталось: in-game тесты/регресс, модульные тесты, `.clang-tidy`, оставшиеся
     пункты этапов 2–3 (`docs/06`, `docs/08`)
