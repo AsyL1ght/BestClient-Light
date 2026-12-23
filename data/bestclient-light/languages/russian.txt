@@ -1823,6 +1823,10 @@ Accel damping
 == Гашение ускорения
 
 [BestClient Light]
+Error feedback
+== Обратная связь по ошибке
+
+[BestClient Light]
 Turn damping
 == Гашение разворота
 

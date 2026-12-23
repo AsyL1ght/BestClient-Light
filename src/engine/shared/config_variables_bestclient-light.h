@@ -130,6 +130,7 @@ MACRO_CONFIG_INT(BclAtomInputFrozenDamp, bcl_atom_input_frozen_damp, 50, 0, 100,
 MACRO_CONFIG_INT(BclAtomInputInterp, bcl_atom_input_interp, 3, 1, 4, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input interpolation mode (1 = linear, 2 = cubic, 3 = smooth, 4 = hermite)")
 MACRO_CONFIG_INT(BclAtomInputSafe, bcl_atom_input_safe, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input overshoot and state-change safety")
 MACRO_CONFIG_INT(BclAtomInputAccel, bcl_atom_input_accel, 60, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input acceleration damping strength (0-100%)")
+MACRO_CONFIG_INT(BclAtomInputFeedback, bcl_atom_input_feedback, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Atom input closed-loop prediction error feedback strength (0 = off, 0-100%)")
 MACRO_CONFIG_INT(BclAtomInputPreInput, bcl_atom_input_preinput, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Only apply Atom input to other tees once preinput is received")
 MACRO_CONFIG_INT(BclAtomInputDebug, bcl_atom_input_debug, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show Atom input debug information (1 = periodic summary, 2 = also log state changes)")
 MACRO_CONFIG_INT(BclAtomInputHud, bcl_atom_input_hud, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show compact Atom input HUD overlay")

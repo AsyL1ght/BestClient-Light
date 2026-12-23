@@ -126,6 +126,7 @@
 	{"Interpolation", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputInterp, &g_Config.m_BclInputs},
 	{"Safety", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputSafe, &g_Config.m_BclInputs},
 	{"Accel damping", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputAccel, &g_Config.m_BclInputs},
+	{"Error feedback", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputFeedback, &g_Config.m_BclInputs},
 	{"Wait for preinput", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputPreInput, &g_Config.m_BclInputs},
 	{"HUD overlay", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputHud, &g_Config.m_BclInputs},
 	{"Debug", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputDebug, &g_Config.m_BclInputs},

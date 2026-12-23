@@ -80,6 +80,7 @@ uint64_t CAtomInput::ConfigStamp() const
 	Mix((uint64_t)g_Config.m_BclAtomInputInterp);
 	Mix((uint64_t)g_Config.m_BclAtomInputSafe);
 	Mix((uint64_t)g_Config.m_BclAtomInputAccel);
+	Mix((uint64_t)g_Config.m_BclAtomInputFeedback);
 	Mix((uint64_t)g_Config.m_BclAtomInputPreInput);
 	Mix((uint64_t)g_Config.m_ClDummy);
 	return Stamp;
@@ -195,6 +196,8 @@ void CAtomInput::OnReset()
 	m_HudSmoothedMs = 0.0f;
 	m_HudFade = 1.0f;
 	m_HudAccel = 1.0f;
+	m_HudFeedback = 1.0f;
+	m_HudError = 0.0f;
 	m_HudTick = -1;
 	m_HudValid = false;
 	m_HudClamped = false;
@@ -208,6 +211,9 @@ void CAtomInput::ResetStats() const
 	m_DebugInvalidSamples = 0;
 	m_DebugClampTicks = 0;
 	m_DebugTransitions = 0;
+	m_DebugErrorSamples = 0;
+	m_DebugErrorSumUnits = 0.0;
+	m_DebugErrorMaxUnits = 0.0f;
 	for(int i = 0; i < (int)std::size(m_DebugStateTicks); i++)
 	{
 		m_DebugStateTicks[i] = 0;
@@ -227,12 +233,14 @@ void CAtomInput::OnConsoleInit()
 void CAtomInput::ConStatus()
 {
 	const char *pState = StateName(m_HudState);
-	dbg_msg("atom", "status: %s smoothed=%.1f target=%.1f raw=%.1f tick=%d fade=%.2f accel=%.2f clamp=%d valid=%d horizon=%.1f",
-		pState, m_HudSmoothedMs, m_HudTargetMs, m_HudRawTargetMs, m_HudTick, m_HudFade, m_HudAccel,
+	dbg_msg("atom", "status: %s smoothed=%.1f target=%.1f raw=%.1f tick=%d fade=%.2f accel=%.2f fb=%.2f err=%.1f clamp=%d valid=%d horizon=%.1f",
+		pState, m_HudSmoothedMs, m_HudTargetMs, m_HudRawTargetMs, m_HudTick, m_HudFade, m_HudAccel, m_HudFeedback, m_HudError,
 		m_HudClamped ? 1 : 0, m_HudValid ? 1 : 0, m_HudHorizonMs);
 	const float InvalidPct = m_DebugTicks > 0 ? 100.0f * (float)m_DebugInvalidSamples / (float)m_DebugTicks : 0.0f;
-	dbg_msg("atom", "stats: ticks=%d invalid=%d (%.1f%%) transitions=%d clamped=%d",
-		m_DebugTicks, m_DebugInvalidSamples, InvalidPct, m_DebugTransitions, m_DebugClampTicks);
+	const float ErrorAvg = m_DebugErrorSamples > 0 ? (float)(m_DebugErrorSumUnits / m_DebugErrorSamples) : 0.0f;
+	dbg_msg("atom", "stats: ticks=%d invalid=%d (%.1f%%) transitions=%d clamped=%d errors=%d avg_err=%.1f max_err=%.1f",
+		m_DebugTicks, m_DebugInvalidSamples, InvalidPct, m_DebugTransitions, m_DebugClampTicks,
+		m_DebugErrorSamples, ErrorAvg, m_DebugErrorMaxUnits);
 }
 
 void CAtomInput::ConResetStats()
@@ -264,6 +272,10 @@ void CAtomInput::ConDump()
 	Len = str_format(aBuf, sizeof(aBuf), "clamped,%d\n", m_DebugClampTicks);
 	io_write(File, aBuf, Len);
 	Len = str_format(aBuf, sizeof(aBuf), "transitions,%d\n", m_DebugTransitions);
+	io_write(File, aBuf, Len);
+	const float ErrorAvg = m_DebugErrorSamples > 0 ? (float)(m_DebugErrorSumUnits / m_DebugErrorSamples) : 0.0f;
+	Len = str_format(aBuf, sizeof(aBuf), "error_samples,%d\nerror_avg_units,%.3f\nerror_max_units,%.3f\nfeedback_scale,%.3f\nhud_error_units,%.3f\n",
+		m_DebugErrorSamples, ErrorAvg, m_DebugErrorMaxUnits, m_HudFeedback, m_HudError);
 	io_write(File, aBuf, Len);
 	for(int State = 0; State < (int)std::size(m_DebugStateTicks); State++)
 	{
@@ -320,7 +332,10 @@ void CAtomInput::OnRender()
 	TextRender()->TextColor(0.78f, 0.86f, 1.0f, 0.95f);
 	TextRender()->Text(X + 5.0f, Y + 15.0f, 4.2f, aBuf, -1.0f);
 
-	str_format(aBuf, sizeof(aBuf), "fade %.2f  accel %.2f  raw %.1f", m_HudFade, m_HudAccel, m_HudRawTargetMs);
+	if(g_Config.m_BclAtomInputFeedback)
+		str_format(aBuf, sizeof(aBuf), "fade %.2f  accel %.2f  fb %.2f  err %.1f", m_HudFade, m_HudAccel, m_HudFeedback, m_HudError);
+	else
+		str_format(aBuf, sizeof(aBuf), "fade %.2f  accel %.2f  raw %.1f", m_HudFade, m_HudAccel, m_HudRawTargetMs);
 	TextRender()->TextColor(0.65f, 0.75f, 0.85f, 0.9f);
 	TextRender()->Text(X + 5.0f, Y + 22.0f, 4.0f, aBuf, -1.0f);
 
@@ -467,6 +482,7 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 		}
 
 		UpdateAccelFade(GameClient, ClientId, PredTick);
+		UpdateFeedbackFade(Profile, PredTick);
 
 		const bool RecentFlip = Profile.m_LastFlipTick >= 0 && (PredTick - Profile.m_LastFlipTick) <= 1;
 		const vec2 Vel = GameClient.m_aClients[ClientId].m_Predicted.m_Vel;
@@ -504,7 +520,8 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 			return 0.0f;
 		}
 		const float AccelFade = Conn >= 0 ? std::clamp(m_aProfile[Conn].m_AccelFade, 0.0f, 1.0f) : 1.0f;
-		const float MoveBaseMs = RawBaseMs * AccelFade;
+		const float FeedbackFade = Conn >= 0 ? std::clamp(m_aProfile[Conn].m_FeedbackFade, 0.35f, 1.0f) : 1.0f;
+		const float MoveBaseMs = RawBaseMs * AccelFade * FeedbackFade;
 
 		switch(StateOut)
 		{
@@ -609,6 +626,8 @@ float CAtomInput::StabilizedAmountMs(const CGameClient &GameClient, int ClientId
 			m_HudSmoothedMs = ResultMs;
 			m_HudFade = std::clamp(Profile.m_SafeFade, 0.0f, 1.0f);
 			m_HudAccel = std::clamp(Profile.m_AccelFade, 0.0f, 1.0f);
+			m_HudFeedback = std::clamp(Profile.m_FeedbackFade, 0.35f, 1.0f);
+			m_HudError = Profile.m_LastErrorUnits;
 			m_HudTick = PredTick;
 			m_HudValid = IsValidPredSample(GameClient, ClientId, PredTick + HudTicks, HudIntra);
 			m_HudClamped = Clamped;
@@ -821,6 +840,59 @@ void CAtomInput::UpdateAccelFade(const CGameClient &GameClient, int ClientId, in
 	Profile.m_AccelFade = TargetFade < Profile.m_AccelFade ? TargetFade : std::min(TargetFade, Profile.m_AccelFade + 0.18f);
 	Profile.m_AccelVel = Vel;
 	Profile.m_AccelVelTick = PredTick;
+}
+
+void CAtomInput::UpdateFeedbackFade(CAtomProfile &Profile, int PredTick) const
+{
+	if(Profile.m_FeedbackDecayTick < 0 || PredTick <= Profile.m_FeedbackDecayTick)
+		return;
+	// Error feedback decays toward a full offset over time. A rate of 0.07
+	// per tick recovers the worst case (0.35) in about nine ticks; a shorter
+	// gap only partly restores it so repeated errors keep the offset reduced.
+	const int Ticks = std::min(PredTick - Profile.m_FeedbackDecayTick, 24);
+	Profile.m_FeedbackFade = std::min(1.0f, Profile.m_FeedbackFade + 0.07f * (float)Ticks);
+	Profile.m_FeedbackDecayTick = PredTick;
+}
+
+void CAtomInput::RecordPredictionError(const CGameClient &GameClient, int ClientId, vec2 PredictedPos, vec2 ActualPos, int Tick) const
+{
+	if(!IsActive() || g_Config.m_BclAtomInputFeedback <= 0)
+		return;
+	const int Conn = LocalConn(GameClient, ClientId);
+	if(Conn < 0 || ClientId < 0 || ClientId >= MAX_CLIENTS || Tick <= 0)
+		return;
+	// Only compare positions that actually belong to the confirmed tick;
+	// otherwise stale buffer slots from before a teleport or reconnect could
+	// look like prediction errors.
+	if(GameClient.m_aClients[ClientId].m_aPredTick[Tick % 200] != Tick)
+		return;
+
+	const float Error = distance(PredictedPos, ActualPos);
+	if(g_Config.m_BclAtomInputDebug != 0 && Error > 0.0f)
+	{
+		m_DebugErrorSamples++;
+		m_DebugErrorSumUnits += (double)Error;
+		m_DebugErrorMaxUnits = std::max(m_DebugErrorMaxUnits, Error);
+	}
+	const vec2 Vel = GameClient.m_aClients[ClientId].m_Predicted.m_Vel;
+	const float Trusted = std::max(6.0f, length(Vel) * 2.5f);
+	const float Threshold = std::max(4.0f, 0.40f * Trusted);
+	if(Error <= Threshold)
+		return;
+
+	CAtomProfile &Profile = m_aProfile[Conn];
+	if(Profile.m_FeedbackErrorTick == Tick)
+		return;
+	Profile.m_FeedbackErrorTick = Tick;
+	Profile.m_LastErrorUnits = Error;
+
+	const float Strength = std::clamp(g_Config.m_BclAtomInputFeedback / 100.0f, 0.0f, 1.0f);
+	const float Excess = (Error - Threshold) / Trusted;
+	const float Impulse = std::clamp(Excess * 0.6f, 0.05f, 1.0f);
+	const float TargetFade = std::clamp(1.0f - Strength * 0.65f * Impulse, 0.35f, 1.0f);
+	if(TargetFade < Profile.m_FeedbackFade)
+		Profile.m_FeedbackFade = TargetFade;
+	Profile.m_FeedbackDecayTick = Tick;
 }
 
 vec2 CAtomInput::SamplePos(const CGameClient &GameClient, int ClientId, float AmountMs, bool SafeGuard) const
@@ -1095,14 +1167,17 @@ void CAtomInput::DebugOutput(const CGameClient &GameClient, int ClientId, int St
 					       0.0f;
 	const float InvalidPct = m_DebugTicks > 0 ? 100.0f * (float)m_DebugInvalidSamples / (float)m_DebugTicks : 0.0f;
 
-	dbg_msg("atom", "self: state=%s reason=%s target=%.1f raw=%.1f smoothed=%.1f clamp=%d horizon=%.1f fade=%.2f tick=%d dir=%d flip=%d hook=%d valid=%d",
+	dbg_msg("atom", "self: state=%s reason=%s target=%.1f raw=%.1f smoothed=%.1f clamp=%d horizon=%.1f fade=%.2f accel=%.2f fb=%.2f err=%.1f tick=%d dir=%d flip=%d hook=%d valid=%d",
 		StateName(State), StateReason(State), TargetMs, RawTargetMs, SmoothedMs, Clamped ? 1 : 0, MaxAvailableMs,
-		std::clamp(m_aProfile[Conn].m_SafeFade, 0.0f, 1.0f), PredTick, m_aProfile[Conn].m_LastDirection,
-		m_aProfile[Conn].m_LastFlipTick, m_aProfile[Conn].m_HookLatched ? 1 : 0, Valid ? 1 : 0);
-	dbg_msg("atom", "stats: ticks=%d invalid=%d invalid_pct=%.1f transitions=%d clamped=%d avg_smoothed=%.1f frozen_ticks=%d turn_ticks=%d hook_ticks=%d",
+		std::clamp(m_aProfile[Conn].m_SafeFade, 0.0f, 1.0f), std::clamp(m_aProfile[Conn].m_AccelFade, 0.0f, 1.0f),
+		std::clamp(m_aProfile[Conn].m_FeedbackFade, 0.35f, 1.0f), m_aProfile[Conn].m_LastErrorUnits,
+		PredTick, m_aProfile[Conn].m_LastDirection, m_aProfile[Conn].m_LastFlipTick, m_aProfile[Conn].m_HookLatched ? 1 : 0, Valid ? 1 : 0);
+	dbg_msg("atom", "stats: ticks=%d invalid=%d invalid_pct=%.1f transitions=%d clamped=%d avg_smoothed=%.1f frozen_ticks=%d turn_ticks=%d hook_ticks=%d error_samples=%d avg_error=%.1f max_error=%.1f",
 		m_DebugTicks, m_DebugInvalidSamples, InvalidPct, m_DebugTransitions, m_DebugClampTicks, AvgMs,
 		m_DebugStateTicks[STATE_FROZEN], m_DebugStateTicks[STATE_TURN],
-		m_DebugStateTicks[STATE_HOOK_SELF] + m_DebugStateTicks[STATE_HOOK_LINKED]);
+		m_DebugStateTicks[STATE_HOOK_SELF] + m_DebugStateTicks[STATE_HOOK_LINKED],
+		m_DebugErrorSamples, m_DebugErrorSamples > 0 ? (float)(m_DebugErrorSumUnits / m_DebugErrorSamples) : 0.0f,
+		m_DebugErrorMaxUnits);
 	dbg_msg("atom", "others: enabled=%d preinput=%d count=%d amount=%.1f", Others() ? 1 : 0,
 		m_DebugLastOthersPreInput, m_DebugLastOthersCount, Others() ? OthersAmountMs() : 0.0f);
 }

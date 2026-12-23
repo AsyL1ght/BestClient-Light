@@ -43,6 +43,7 @@ public:
 	bool TryGetPredPos(const CGameClient &GameClient, int ClientId, int Tick, float Intra, vec2 &OutPos) const;
 	vec2 FastInputPos(const CGameClient &GameClient, int ClientId) const;
 	vec2 ApplyToRenderedPos(const CGameClient &GameClient, int ClientId, vec2 BasePos) const;
+	void RecordPredictionError(const CGameClient &GameClient, int ClientId, vec2 PredictedPos, vec2 ActualPos, int Tick) const;
 
 private:
 	enum EState
@@ -78,6 +79,13 @@ private:
 		float m_AccelFade = 1.0f;
 		vec2 m_AccelVel = vec2(0.0f, 0.0f);
 		int m_AccelVelTick = -1;
+		// Closed-loop error feedback: snapshot-confirmed position mismatches
+		// pull the target offset down to m_FeedbackFade (1 = full, floor
+		// clamped by FeedbackStrength()), then it recovers slowly.
+		float m_FeedbackFade = 1.0f;
+		int m_FeedbackDecayTick = -1;
+		int m_FeedbackErrorTick = -1;
+		float m_LastErrorUnits = 0.0f;
 	};
 
 	float TickMs(const CGameClient &GameClient) const;
@@ -103,6 +111,7 @@ private:
 	void UpdateSafetyFade(const CGameClient &GameClient, int ClientId, int PredTick) const;
 	bool StateChanged(const CGameClient &GameClient, int ClientId) const;
 	void UpdateAccelFade(const CGameClient &GameClient, int ClientId, int PredTick) const;
+	void UpdateFeedbackFade(CAtomProfile &Profile, int PredTick) const;
 	void DebugOutput(const CGameClient &GameClient, int ClientId, int State, float RawTargetMs, float TargetMs, float SmoothedMs, int PredTick, bool Clamped, float MaxAvailableMs) const;
 	void ResetStats() const;
 	void ConStatus();
@@ -129,6 +138,9 @@ private:
 	mutable int m_DebugInvalidSamples = 0;
 	mutable int m_DebugClampTicks = 0;
 	mutable int m_DebugTransitions = 0;
+	mutable int m_DebugErrorSamples = 0;
+	mutable double m_DebugErrorSumUnits = 0.0;
+	mutable float m_DebugErrorMaxUnits = 0.0f;
 	mutable int m_DebugStateTicks[8] = {};
 	mutable double m_DebugStateSumMs[8] = {};
 	mutable int m_aDebugLastState[NUM_DUMMIES] = {-1, -1};
@@ -152,6 +164,8 @@ private:
 	mutable float m_HudSmoothedMs = 0.0f;
 	mutable float m_HudFade = 1.0f;
 	mutable float m_HudAccel = 1.0f;
+	mutable float m_HudFeedback = 1.0f;
+	mutable float m_HudError = 0.0f;
 	mutable int m_HudTick = -1;
 	mutable bool m_HudValid = false;
 	mutable bool m_HudClamped = false;

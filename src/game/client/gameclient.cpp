@@ -3191,6 +3191,21 @@ void CGameClient::OnPredict()
 	}
 
 	// bestclient-light
+	{
+		// Compare the last predicted position for the snapshot's game tick with
+		// the server-confirmed position before prediction restarts from it.
+		const int LocalId = m_Snap.m_LocalClientId;
+		const int Tick = Client()->GameTick(g_Config.m_ClDummy);
+		if(LocalId >= 0 && LocalId < MAX_CLIENTS && m_Snap.m_pLocalCharacter)
+		{
+			const CNetObj_Character &Cur = m_Snap.m_aCharacters[LocalId].m_Cur;
+			m_AtomInput.RecordPredictionError(*this, LocalId, vec2(Cur.m_X, Cur.m_Y),
+				vec2(m_Snap.m_pLocalCharacter->m_X, m_Snap.m_pLocalCharacter->m_Y), Tick);
+		}
+	}
+	// bestclient-light
+
+	// bestclient-light
 	const bool SnapshotInputMode = IsSnapshotInputMode();
 	vec2 aBeforeRender[MAX_CLIENTS];
 	for(int i = 0; i < MAX_CLIENTS; i++)

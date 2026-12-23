@@ -2125,7 +2125,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 	else if(InputsMode == BC_INPUTS_ANCIENT)
 		InputsFieldLines = 3.0f;
 	else if(InputsMode == BC_INPUTS_ATOM)
-		InputsFieldLines = g_Config.m_BclAtomInputHook ? 16.0f : 15.0f;
+		InputsFieldLines = g_Config.m_BclAtomInputHook ? 17.0f : 16.0f;
 	const float InputsModeFieldsHeight = InputsFieldLines * (MarginSmall + LineSize);
 	const float InputsExpandedTargetHeight = 2.0f * (MarginSmall + LineSize) + InputsModeFieldsHeight;
 	const float InputsExpandedHeight = BC_MODULE_REVEAL(InputsEnabled, InputsExpandedTargetHeight, Client()->RenderFrameTime());
@@ -2451,6 +2451,10 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
 			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputAccel, &g_Config.m_BclAtomInputAccel, &Button, BcLocalize("Accel damping"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputFeedback, &g_Config.m_BclAtomInputFeedback, &Button, BcLocalize("Error feedback"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
 
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);

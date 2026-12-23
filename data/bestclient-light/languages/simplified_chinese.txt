@@ -1651,6 +1651,10 @@ Accel damping
 == 加速度抑制
 
 [BestClient Light]
+Error feedback
+== 误差反馈
+
+[BestClient Light]
 Turn damping
 == 转向抑制
 
