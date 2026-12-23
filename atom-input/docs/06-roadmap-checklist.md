@@ -87,7 +87,7 @@
 - [x] Release-сборка и копирование в `D:\SteamLibrary\steamapps\common\best-client-light` (бэкап `DDNet.exe.bak-20261224-004138`)
 - [x] Исправлен Release-only `str_format` без аргументов → `str_copy` (`07f0997`)
 - [ ] Ручная проверка новых фич в игре (HUD, команды, accel, clamp, other states, preinput)
-- [x] Этап 2 (часть 1, `b226733`): Hermite-интерполяция по `m_aPredVel[200]` (`bcl_atom_input_interp 4`); `bcl_atom_input_turn_damp`/`bcl_atom_input_frozen_damp` (0..100%, 45/50); UI 4 кнопки/Sliders; переводы ru/zh; Release собран (в D: не скопирован — игра запущена)
+- [x] Этап 2 (часть 1, `b226733`): Hermite-интерполяция по `m_aPredVel[200]` (`bcl_atom_input_interp 4`); `bcl_atom_input_turn_damp`/`bcl_atom_input_frozen_damp` (0..100%, 45/50); UI 4 кнопки/Sliders; переводы ru/zh; Release позже скопирован в D: (`DDNet.exe.bak-20261224-013104`)
 - [x] Этап 2: пресеты `Cautious / Balanced / Aggressive` (`9ef1d85`, `BestClientLightApplyAtomPreset`), `InputsFieldLines` Atom 16/15, переводы пресетов
 - [ ] Ручная проверка Hermite, Turn/Frozen damping и пресетов в игре (B1–B8 в `05`)
 - [x] Этап 3 (`4cff41b`): замкнутый контур по ошибке предсказания (`bcl_atom_input_feedback 0..100`, по умолчанию 0): `RecordPredictionError` в `OnPredict`, `m_FeedbackFade` (0.35..1.0, спад мгновенный, восстановление +0.07/тик), HUD/debug/CSV-телеметрия, слайдер `Error feedback`, `InputsFieldLines` 17/16, переводы

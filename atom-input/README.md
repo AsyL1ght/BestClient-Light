@@ -78,23 +78,33 @@ Azure и Ancient.
 - Команды: `atom_status`, `atom_reset_stats`, `atom_dump` (`atom_stats.csv` в save).
 - Пресет-сюрприз: `%APPDATA%\DDNet\atom_surprise.cfg` и копия в папке клиента D:.
 
-Что осталось:
-- In-game ручные тесты/регресс (см. `docs/05-testing-and-validation.md` и `docs/06`),
-  включая `fast_practice`, dummy, spectate, смену карты, `m_ReceivedPreInput=false`.
+Что осталось (следующие шаги):
+- Ручные игровые тесты/регресс по `docs/05`: B1–B8 (Hermite/damping/пресеты),
+  C1–C7 (error feedback), `fast_practice`, dummy, spectate, смена карты,
+  `m_ReceivedPreInput=false`, регресс 9 режимов + Off.
 - Модульные тесты, `.clang-tidy`; проверить вёрстку меню на разных масштабах UI.
-- Пресеты Atom в UI (ряд `Cautious / Balanced / Aggressive`): меняют только 9
-  настроек профиля (Amount, OthersAmount, Hook, HookAmount, Accel, Adapt,
-  TurnDamp, FrozenDamp, Interp); тумблеры others/safety/HUD/preinput/debug не трогают.
-- Следующие этапы улучшений (не начаты): профиль dummy, отдельные профили TURN
-  по горизонтали/вертикали (сейчас один `Turn damping` на все TURN), плавное
-  включение hook-профиля, автотест-сравнение режимов на записанной демке.
-  Замкнутый контур по ошибке предсказания реализован (`docs/12`, по умолчанию
-  выключен: `bcl_atom_input_feedback 0`).
-- Release-копия в `D:\SteamLibrary\steamapps\common\best-client-light`:
-  в момент сборки этапа 2 игра была запущена (PID 24104), поэтому новый exe
-  остался в `build-release\DDNet.exe`. После выхода из игры скопировать его
-  в D: (с бэкапом `DDNet.exe.bak-<timestamp>` и сверкой SHA256) и заодно
-  обновить `data\bestclient-light\languages\russian.txt`/`simplified_chinese.txt`.
+- Оставшиеся этапы (не начаты): профиль dummy, отдельные профили TURN по
+  горизонтали/вертикали (сейчас один `Turn damping` на все TURN), плавное
+  включение hook-профиля, автотест-сравнение режимов на записанной демке
+  (телеметрия ошибки уже собирается в debug/HUD/`atom_dump`).
+- Пресеты `Cautious / Balanced / Aggressive` (`9ef1d85`) меняют 9 профильных
+  значений (Amount, OthersAmount, Hook, HookAmount, Accel, Adapt, TurnDamp,
+  FrozenDamp, Interp); `Error feedback` и тумблеры не трогают.
+
+Важно для продолжения:
+- Игру не убивать/не закрывать; перед копированием Release проверять
+  `Get-Process DDNet`. Если игра запущена — exe заблокирован, оставить сборку
+  в `build-release\DDNet.exe` и сообщить пользователю.
+- Текущее состояние `D:\SteamLibrary\steamapps\common\best-client-light`:
+  `DDNet.exe` = `4cff41b` (этап 3, длина 7934976, SHA256
+  `EB1F1000…CBF61FE`), бэкап `DDNet.exe.bak-20261224-014204`; прежние бэкапы
+  `…bak-20261224-013104` (этап 2), `…bak-20261224-004138` (этап 1).
+  Файлы переводов в `data\bestclient-light\languages\` в D: тоже актуальны
+  (с бэкапами `*.bak-20261224-014204`).
+- Настройки пользователя со скриншота (не менять без спроса): 35 мс, 35 мс
+  others, hook off, accel 60%, adaptation 100%, turn 45, frozen 50, Smooth,
+  safety off, HUD/debug выкл; `bcl_atom_input_feedback` по умолчанию 0 —
+  контур включается слайдером `Error feedback`.
 
 ## Кратко об архитектуре
 

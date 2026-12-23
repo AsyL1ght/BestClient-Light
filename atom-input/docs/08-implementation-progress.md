@@ -67,10 +67,10 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 
 Осталось:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput,
-  Hermite и Turn/Frozen damping — B1–B8, пресеты; замкнутый контур — C1–C5 в
-  `05-testing-and-validation.md`), регресс 9 режимов + Off, dummy/spectate/
-  practice/map change, вёрстка UI на разных масштабах, `.clang-tidy`,
-  модульные тесты.
+  Hermite и Turn/Frozen damping — B1–B8, пресеты; замкнутый контур —
+  C1–C7 в `05-testing-and-validation.md`), регресс 9 режимов + Off,
+  dummy/spectate/practice/map change, вёрстка UI на разных масштабах,
+  `.clang-tidy`, модульные тесты.
 - Оставшиеся пункты этапов 2–3 (см. `06`, `11`, `12`): профиль dummy,
   отдельные профили TURN по горизонтали/вертикали, плавное включение
   hook-профиля, автотест на демке.
@@ -83,6 +83,9 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   не менять без спроса.
 
 ## Итог
+
+> Историческая запись о базовой реализации v1 (2026-12-15). Актуальное
+> состояние и коммиты этапов 1–3 — в разделе «Актуальное состояние» выше.
 
 Реализация Atom в форке `C:\Users\AsyL1ght\Documents\BestClient-Light` завершена
 (ветка `feature/atom-input`, базовый HEAD `8553aac`). Debug-сборка проходит:

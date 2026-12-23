@@ -82,20 +82,17 @@
 - Release-сборка (`build-release\DDNet.exe`) — успешно (после `9ef1d85`).
 - `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
   `menus_bestclient-light.cpp` — чисто; `git diff --check` чистый.
-- **Release НЕ скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`:**
-  на момент сборки у пользователя запущена игра (новый PID 16116, путь
-  `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe`; прежний PID
-  24104 закрыт). Игру не трогать. После её закрытия скопировать
-  `build-release\DDNet.exe` в D: с бэкапом `DDNet.exe.bak-<timestamp>` и сверить
-  SHA256. Файлы переводов `russian.txt`/`simplified_chinese.txt` уже обновлены
-  в `D:\...\best-client-light\data\bestclient-light\languages\` (с бэкапами
-  `*.bak-<timestamp>`, SHA256 совпали) — подхватятся при следующем запуске.
+- Release скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`
+  2026-12-24 01:31, когда игра была закрыта: бэкап
+  `DDNet.exe.bak-20261224-013104`, SHA256 совпали (длина 7931392). Файлы
+  переводов `russian.txt`/`simplified_chinese.txt` в D: обновлены (с бэкапами).
+  Позже в D: уже скопирован этап 3 (`4cff41b`, бэкап `…bak-20261224-014204`).
 
 ## 6. Что осталось (этап 2/3)
 
 - [x] Пресеты `Cautious / Balanced / Aggressive` (`9ef1d85`)
 - [ ] Профиль dummy
-- [ ] Замкнутый контур по ошибке предсказания (телеметрия: debug stats, HUD, `atom_dump`).
+- [x] Замкнутый контур по ошибке предсказания — этап 3, `4cff41b`, см. `12-atom-stage3-error-feedback.md`
 - [ ] Отдельные профили TURN по горизонтали/вертикали.
 - [ ] Плавное включение hook-профиля с индивидуальной EMA.
 - [ ] Ручные тесты Hermite, Turn/Frozen damping и пресетов в игре (B1–B8 в `05-testing-and-validation.md`).

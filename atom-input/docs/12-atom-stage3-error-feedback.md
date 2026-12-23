@@ -99,5 +99,5 @@ const float MoveBaseMs = RawBaseMs * AccelFade * FeedbackFade;
 - [ ] Отдельные профили TURN по горизонтали/вертикали.
 - [ ] Плавное включение hook-профиля с индивидуальной EMA.
 - [ ] Автотест-сравнение режимов на записанной демке (метрики скачков/возвратов).
-- [ ] Ручные проверки `C1–C5` из `05-testing-and-validation.md`.
+- [ ] Ручные проверки `C1–C7` из `05-testing-and-validation.md`.
 - [ ] Модульные тесты, `.clang-tidy`.
