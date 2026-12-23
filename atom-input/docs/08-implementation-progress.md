@@ -10,6 +10,7 @@
 
 | Коммит | Содержание |
 |---|---|
+| `a143d08` | Наблюдение из игры: `atom_status` показывал `OFF/tick=-1`, а при `feedback 0` — `error_samples=0`. Теперь `m_Hud*` обновляются всегда для локального Atom (не только при HUD/debug), а `RecordPredictionError` считает статистику ошибки и `LastErrorUnits` независимо от debug и `Error feedback` (сила feedback влияет только на `fb`) |
 | `e3282d8` | Оптимизации/чистка: `CClient::GetInput` — O(1) lookup `m_aInputLookup` по точному тику (с валидацией и прежним линейным fallback); lookup обновляется в `SendInput`, сбрасывается в `OnEnterGame`; `INPUT_RING_SIZE=200`; `NETMSG_INPUTTIMING` тоже через lookup; `ConfigStamp(GameClient)` + `m_ClPredictDummy` + `m_ReceivedPreInput`; `DebugOutput` копит статистику при `debug 0` (вывод только при `>0`); подписи чекбоксов Light/Atom `Hook amount` → `Hook logic` (слайдер не тронут), поиск и ru/zh |
 | `a8401db` | Фиксы: Safety-fade инверсия (`m_SafeFade` — вес якоря: 0 в покое, `+0.5` на смене, `-0.25`/тик; `mix(Pos, RegularPos, Fade)`, лимиты `Base → Relaxed` по Fade), источник ошибки feedback (`m_aPredPos[Tick % 200]` вместо `Cur` дважды), шкала `m_FeedbackDecayTick` (`PredGameTick`), `ResetStats` чистит debug-кэш; чистка мёртвого кода и `CGameClient::HasFastInput()` + один `GetFastInputPos` |
 | `c4fbf20` | Этап 5: `bcl_atom_input_smooth` (0..100%, 0 = выкл): конверт `m_TurnBlend` с плавным спадом (`0.50-0.34*Smooth`/тик) и импульсами от флипа/резкого ускорения, `STATE_TURN` с масштабом blend, плавный `RECOVER` (`RecoverBlend`), `tb=` в debug, слайдер `State smoothing`, `InputsFieldLines` 20/19, переводы |
@@ -94,6 +95,11 @@ Tick)`; сравнивается `m_aPredPos[Tick % 200]` (если `m_aPredTick
 `36F017D3E1E4082C4D3C2FDD0FDA74183FB543B0FA908912BBD111F1BCA92687`) и
 **скопирован в D: 2026-12-24 03:21**, когда игра была закрыта (SHA256
 источника и цели совпали; переводы в D: тоже обновлены).
+`a143d08` собран в `build-release\DDNet.exe` (7939584 байт, SHA256
+`23CB60ADD80D343D46C788F6C926D9538AABEC64F2D7132F4ADFE352EBCAF99B`), но в D:
+**ещё не скопирован** — на момент сборки игра была запущена (PID 24536);
+скопировать при закрытой игре с бэкапом `DDNet.exe.bak-<stamp>` и сверкой SHA256
+(переводы не менялись).
 
 Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - этап 2 (Hermite + damping + пресеты, `9ef1d85`) **скопирован 2026-12-24

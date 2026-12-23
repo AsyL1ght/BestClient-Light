@@ -57,6 +57,7 @@ Azure и Ancient.
 
 | Коммит | Что сделано |
 |---|---|
+| `a143d08` | Диагностика: поля `atom_status` (`m_Hud*`) обновляются на каждом локальном предсказанном тике независимо от `HUD overlay`/`debug`; `RecordPredictionError` копит `error_samples/avg/max` и `LastErrorUnits` независимо от `Error feedback`/`debug` (порог/feedback влияет только на `fb`) |
 | `e3282d8` | Ядро/UI: `CClient::GetInput` — O(1) lookup по `m_aInputLookup` (точный тик) с прежним линейным fallback; lookup обновляется в `SendInput`/сбрасывается в `OnEnterGame`; `INPUT_RING_SIZE=200` вместо магических чисел (включая `NETMSG_INPUTTIMING`); `ConfigStamp(GameClient)` учитывает `m_ClPredictDummy` и `m_ReceivedPreInput`; `DebugOutput` копит статистику и при `debug 0` (логи/event только при `debug > 0`); подписи чекбоксов Light/Atom `Hook amount` → `Hook logic` (слайдер `Hook amount` остался), поиск и переводы ru/zh |
 | `a8401db` | Фиксы: Safety-fade (`m_SafeFade` теперь вес якоря: 0 в покое/растёт `+0.5` на смене, спад `-0.25`/тик; `Anchored = mix(Pos, RegularPos, Fade)`, лимиты `Base → Relaxed` по Fade); `RecordPredictionError` сравнивает `m_aPredPos[Tick % 200]` с подтверждённой позицией (раньше `Cur` дважды → `err=0`); `m_FeedbackDecayTick` в шкале `PredGameTick`; `ResetStats` чистит debug-кэш; удалён мёртвый код (`SelfAmountMs`, `ApplyToRenderedPos`, `m_State`, `m_LastHookTick`, `m_aLastTargetMs`); `CGameClient::HasFastInput()` через `IGameClient` вместо списка режимов в `client.cpp`; один `GetFastInputPos` в `UpdateRenderedCharacters` |
 | `c4fbf20` | Этап 5: `bcl_atom_input_smooth` (0..100%, 0 = выкл): конверт `m_TurnBlend` с плавным спадом (`0.50 - 0.34*Smooth`/тик) и импульсами от флипа/резкого ускорения, цель `TURN` с масштабом blend, плавный `RECOVER`, `tb=` в debug, слайдер `State smoothing` |
@@ -186,8 +187,9 @@ DDNet отдельно, а продолжать улучшать upstream-фай
   - [x] Release этапа 4 (`142d099`) скопирован в D: (`DDNet.exe.bak-20261224-015736`, SHA256 совпали)
   - [x] Release этапа 5 (`c4fbf20`) скопирован в D: (`DDNet.exe.bak-20261224-021156`, SHA256 совпали)
   - [x] Фиксы `a8401db`: Safety-fade, источник ошибки/шкала feedback, чистка, `HasFastInput`/один `GetFastInputPos`; Debug+Release собраны, код в git (`6bae073` — доки); Release скопирован в D: 2026-12-24 03:03 при закрытой игре (`DDNet.exe.bak-20261224-030352`, SHA256 совпали)
-  - [x] `e3282d8`: O(1) `GetInput` + lookup, `INPUT_RING_SIZE`, статистика Atom при `debug 0`, `ConfigStamp` (`ClPredictDummy`/`ReceivedPreInput`), подписи `Hook logic` (UI/поиск/ru/zh); Debug+Release собраны; Release скопирован в D: 2026-12-24 03:21 при закрытой игре (`DDNet.exe.bak-20261224-032111`, переводы `*.bak-20261224-032111`, SHA256 совпали)
-  - [ ] Ручные проверки `F1–F4` и `G1–G5` в игре
+  - [x] `e3282d8`: O(1) `GetInput` + lookup, `INPUT_RING_SIZE`, статистика Atom при `debug 0` (до `a143d08` считалась только при `debug > 0`), `ConfigStamp` (`ClPredictDummy`/`ReceivedPreInput`), подписи `Hook logic` (UI/поиск/ru/zh); Debug+Release собраны; Release скопирован в D: 2026-12-24 03:21 при закрытой игре (`DDNet.exe.bak-20261224-032111`, переводы `*.bak-20261224-032111`, SHA256 совпали)
+  - [x] `a143d08`: статус/телеметрия Atom без `debug`/feedback; Debug+Release собраны; Release в D: пока НЕ скопирован (игра запущена PID 24536 при сборке; `build-release\DDNet.exe` 7939584, SHA256 `23CB60AD…EBCAF99B`)
+  - [ ] Ручные проверки `F1–F4`, `G1–G5` и `H1–H2` в игре
   - [ ] Следующая задача: дальнейшие безопасные улучшения upstream-файлов в `BestClient-Light` (кольца `200`, `OnPredict`, `SendInput`, см. `docs/08`); отдельный клон официального DDNet не нужен (удалён)
   - Осталось: in-game тесты/регресс (B/C/D/E/F), модульные тесты, `.clang-tidy`, автотест
     на демке (`docs/06`, `docs/08`)

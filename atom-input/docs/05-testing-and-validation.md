@@ -185,3 +185,10 @@
 | G3 | `ConfigStamp`: включить `ClPredictDummy` или получить/сбросить preinput | Кэш `StabilizedAmountMs` пересчитывается сразу (нет кадра со старым `AmountMs` после смены `m_ClPredictDummy`/`m_ReceivedPreInput`) |
 | G4 | Settings → Inputs → Light/Atom, поиск, ru/zh | Чекбокс `Hook logic` / «Логика хука» / «钩子逻辑» отдельно от слайдера `Hook amount`; поиск находит `Hook logic`; поведение настроек не изменилось |
 | G5 | Сборка/формат | Debug+Release собираются; `clang-format --dry-run --Werror` по `atom_input.h/.cpp`, `git diff --check` чистые |
+
+## 15. Проверки `a143d08` (статус/телеметрия без debug и feedback)
+
+| # | Проверка | Ожидание |
+|---|---|---|
+| H1 | `bcl_atom_input_debug 0`, `bcl_atom_input_hud 0`, активный Atom → `atom_status` | `state=CRUISE/TURN/...`, `target/smoothed/raw/tick` актуальные (не `OFF/tick=-1`); при `reset_stats` счётчики обнуляются, следующий `transition` не ложный |
+| H2 | `bcl_atom_input_feedback 0`, `debug 0` → играть/хук/резкий ввод → `atom_status`/`atom_dump`/`stats` | `error_samples` и `avg_error/max_error` растут на реальных расхождениях, `err` в статусе обновляется; `fb=1.00` и поведение ввода как раньше (feedback выключен). С `feedback 100` и `debug 1` `fb` проседает/восстанавливается как в F2–F3 |
