@@ -103,7 +103,7 @@ private:
 	float LocalBaseAmountMs(const CGameClient &GameClient, int ClientId) const;
 	float SelfMaxMs() const;
 	float OthersMaxMs() const;
-	uint64_t ConfigStamp() const;
+	uint64_t ConfigStamp(const CGameClient &GameClient) const;
 	int LocalConn(const CGameClient &GameClient, int ClientId) const;
 	bool IsHookClient(const CGameClient &GameClient, int ClientId) const;
 	bool IsHookLinkedClient(const CGameClient &GameClient, int ClientId) const;

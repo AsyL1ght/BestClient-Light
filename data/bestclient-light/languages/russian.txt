@@ -1815,6 +1815,10 @@ Others offset
 == Смещение для других
 
 [BestClient Light]
+Hook logic
+== Логика хука
+
+[BestClient Light]
 Hook amount
 == Смещение хука
 

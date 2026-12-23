@@ -174,6 +174,10 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	CSmoothTime m_PredictedTime;
 
 	// input
+	enum
+	{
+		INPUT_RING_SIZE = 200,
+	};
 	struct // TODO: handle input better
 	{
 		int m_aData[MAX_INPUT_SIZE]; // the input data
@@ -181,7 +185,18 @@ class CClient : public IClient, public CDemoPlayer::IListener
 		int64_t m_PredictedTime; // prediction latency when we sent this input
 		int64_t m_PredictionMargin; // prediction margin when we sent this input
 		int64_t m_Time;
-	} m_aInputs[NUM_DUMMIES][200];
+	} m_aInputs[NUM_DUMMIES][INPUT_RING_SIZE];
+
+	// bestclient-light
+	// Direct lookup for GetInput(): maps a tick to the lowest ring slot that
+	// holds it, so the common exact-match path is O(1). Stale entries are
+	// detected by validating m_Tick and m_Slot against m_aInputs.
+	struct CInputLookup
+	{
+		int m_Tick;
+		int m_Slot;
+	};
+	CInputLookup m_aInputLookup[NUM_DUMMIES][INPUT_RING_SIZE];
 
 	int m_aCurrentInput[NUM_DUMMIES] = {0, 0};
 	bool m_LastDummy = false;

@@ -56,7 +56,7 @@ float CAtomInput::TickMs(const CGameClient &GameClient) const
 	return 1000.0f / (float)std::max(1, GameClient.Client()->GameTickSpeed());
 }
 
-uint64_t CAtomInput::ConfigStamp() const
+uint64_t CAtomInput::ConfigStamp(const CGameClient &GameClient) const
 {
 	uint64_t Stamp = 1469598103934665603ull;
 	auto Mix = [&Stamp](uint64_t Value) {
@@ -81,6 +81,8 @@ uint64_t CAtomInput::ConfigStamp() const
 	Mix((uint64_t)g_Config.m_BclAtomInputFeedback);
 	Mix((uint64_t)g_Config.m_BclAtomInputPreInput);
 	Mix((uint64_t)g_Config.m_ClDummy);
+	Mix((uint64_t)g_Config.m_ClPredictDummy);
+	Mix((uint64_t)GameClient.m_ReceivedPreInput);
 	return Stamp;
 }
 
@@ -619,7 +621,7 @@ float CAtomInput::StabilizedAmountMs(const CGameClient &GameClient, int ClientId
 	if(StepMs <= 0.0f)
 		return 0.0f;
 
-	const uint64_t Stamp = ConfigStamp();
+	const uint64_t Stamp = ConfigStamp(GameClient);
 	float CachedMs = 0.0f;
 	if(GetCachedAmount(GameClient, ClientId, PredTick, StepMs, Stamp, CachedMs))
 		return CachedMs;
@@ -1244,8 +1246,6 @@ const char *CAtomInput::StateReason(int State)
 void CAtomInput::DebugOutput(const CGameClient &GameClient, int ClientId, int State, float RawTargetMs, float TargetMs, float SmoothedMs, int PredTick, bool Clamped, float MaxAvailableMs) const
 {
 	const int Level = std::clamp(g_Config.m_BclAtomInputDebug, 0, 2);
-	if(Level == 0)
-		return;
 	if(!GameClient.IsFastInputLocalClient(ClientId))
 		return;
 
@@ -1277,6 +1277,9 @@ void CAtomInput::DebugOutput(const CGameClient &GameClient, int ClientId, int St
 	m_aDebugLastState[Conn] = State;
 	m_aDebugLastValid[Conn] = Valid;
 	m_aDebugLastClamped[Conn] = Clamped;
+
+	if(Level == 0)
+		return;
 
 	if(Level >= 2 && PrevState >= 0 && (PrevState != State || PrevValid != Valid || PrevClamped != Clamped))
 	{

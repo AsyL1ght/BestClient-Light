@@ -2349,7 +2349,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
 			const int OldLightHook = g_Config.m_BclLightInputHook;
-			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclLightInputHook, BcLocalize("Hook amount"), &g_Config.m_BclLightInputHook, &Content, LineSize);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclLightInputHook, BcLocalize("Hook logic"), &g_Config.m_BclLightInputHook, &Content, LineSize);
 			if(!OldLightHook && g_Config.m_BclLightInputHook)
 				g_Config.m_BclLightInputHookAmount = std::clamp((g_Config.m_BclLightInputAmount + 2) / 5, 1, 100);
 			if(g_Config.m_BclLightInputHook)
@@ -2442,7 +2442,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
 			const int OldAtomHook = g_Config.m_BclAtomInputHook;
-			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputHook, BcLocalize("Hook amount"), &g_Config.m_BclAtomInputHook, &Content, LineSize);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputHook, BcLocalize("Hook logic"), &g_Config.m_BclAtomInputHook, &Content, LineSize);
 			if(!OldAtomHook && g_Config.m_BclAtomInputHook && g_Config.m_BclAtomInputHookAmount <= 0)
 				g_Config.m_BclAtomInputHookAmount = 37;
 			if(g_Config.m_BclAtomInputHook)

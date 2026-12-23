@@ -122,6 +122,10 @@ CClient::CClient() :
 		DemoRecorder = CDemoRecorder(&m_SnapshotDeltaSixup);
 	m_LastRenderTime = time_get();
 	mem_zero(m_aInputs, sizeof(m_aInputs));
+	// bestclient-light
+	for(auto &Lookup : m_aInputLookup)
+		for(auto &Entry : Lookup)
+			Entry.m_Tick = -1, Entry.m_Slot = 0;
 	mem_zero(m_aapSnapshots, sizeof(m_aapSnapshots));
 	for(auto &SnapshotStorage : m_aSnapshotStorage)
 		SnapshotStorage.Init();
@@ -403,26 +407,41 @@ void CClient::SendInput()
 
 		if(Size)
 		{
+			const int RingSlot = m_aCurrentInput[i];
+			const int InputTick = m_aPredTick[g_Config.m_ClDummy];
 			// bestclient-light
 			int aSendData[MAX_INPUT_SIZE];
 			dbg_assert(Size <= (int)sizeof(aSendData), "input size exceeds send buffer");
-			mem_copy(aSendData, m_aInputs[i][m_aCurrentInput[i]].m_aData, (size_t)Size);
+			mem_copy(aSendData, m_aInputs[i][RingSlot].m_aData, (size_t)Size);
 			GameClient()->PrepareInputForSend(aSendData, Size, Dummy);
-			mem_copy(m_aInputs[i][m_aCurrentInput[i]].m_aData, aSendData, (size_t)Size);
+			mem_copy(m_aInputs[i][RingSlot].m_aData, aSendData, (size_t)Size);
 			// bestclient-light
 
 			// pack input
 			CMsgPacker Msg(NETMSG_INPUT, true);
 			Msg.AddInt(m_aAckGameTick[i]);
-			Msg.AddInt(m_aPredTick[g_Config.m_ClDummy]);
+			Msg.AddInt(InputTick);
 			Msg.AddInt(Size);
 
-			m_aInputs[i][m_aCurrentInput[i]].m_Tick = m_aPredTick[g_Config.m_ClDummy];
-			m_aInputs[i][m_aCurrentInput[i]].m_PredictedTime = m_PredictedTime.Get(Now);
-			m_aInputs[i][m_aCurrentInput[i]].m_PredictionMargin = PredictionMargin() * time_freq() / 1000;
+			m_aInputs[i][RingSlot].m_Tick = InputTick;
+			m_aInputs[i][RingSlot].m_PredictedTime = m_PredictedTime.Get(Now);
+			m_aInputs[i][RingSlot].m_PredictionMargin = PredictionMargin() * time_freq() / 1000;
 			if(g_Config.m_TcSmoothPredictionMargin)
-				m_aInputs[i][m_aCurrentInput[i]].m_PredictionMargin = m_PredictedTime.GetMargin(Now);
-			m_aInputs[i][m_aCurrentInput[i]].m_Time = Now;
+				m_aInputs[i][RingSlot].m_PredictionMargin = m_PredictedTime.GetMargin(Now);
+			m_aInputs[i][RingSlot].m_Time = Now;
+
+			// bestclient-light
+			// Remember the lowest ring slot holding this tick (same tie-break
+			// as the linear fallback search in GetInput()).
+			const int LookupIndex = ((InputTick % INPUT_RING_SIZE) + INPUT_RING_SIZE) % INPUT_RING_SIZE;
+			CInputLookup &Lookup = m_aInputLookup[i][LookupIndex];
+			if(Lookup.m_Tick != InputTick || Lookup.m_Slot < 0 || Lookup.m_Slot >= INPUT_RING_SIZE ||
+				m_aInputs[i][Lookup.m_Slot].m_Tick != InputTick || RingSlot < Lookup.m_Slot)
+			{
+				Lookup.m_Tick = InputTick;
+				Lookup.m_Slot = RingSlot;
+			}
+			// bestclient-light
 
 			// pack it
 			for(int k = 0; k < Size / 4; k++)
@@ -439,8 +458,7 @@ void CClient::SendInput()
 				}
 			}
 
-			m_aCurrentInput[i]++;
-			m_aCurrentInput[i] %= 200;
+			m_aCurrentInput[i] = (m_aCurrentInput[i] + 1) % INPUT_RING_SIZE;
 
 			SendMsg(i, &Msg, MSGFLAG_FLUSH);
 			// ugly workaround for dummy. we need to send input with dummy to prevent
@@ -457,12 +475,19 @@ const char *CClient::LatestVersion() const
 	return m_aVersionStr;
 }
 
-// TODO: OPT: do this a lot smarter!
 int *CClient::GetInput(int Tick, int IsDummy) const
 {
-	int Best = -1;
 	const int d = IsDummy ^ g_Config.m_ClDummy;
-	for(int i = 0; i < 200; i++)
+
+	// bestclient-light: O(1) exact-tick lookup, linear fallback otherwise.
+	const int LookupIndex = ((Tick % INPUT_RING_SIZE) + INPUT_RING_SIZE) % INPUT_RING_SIZE;
+	const CInputLookup &Lookup = m_aInputLookup[d][LookupIndex];
+	if(Lookup.m_Tick == Tick && Lookup.m_Slot >= 0 && Lookup.m_Slot < INPUT_RING_SIZE &&
+		m_aInputs[d][Lookup.m_Slot].m_Tick == Tick)
+		return (int *)m_aInputs[d][Lookup.m_Slot].m_aData;
+
+	int Best = -1;
+	for(int i = 0; i < INPUT_RING_SIZE; i++)
 	{
 		if(m_aInputs[d][i].m_Tick != -1 && m_aInputs[d][i].m_Tick <= Tick && (Best == -1 || m_aInputs[d][Best].m_Tick < m_aInputs[d][i].m_Tick))
 			Best = i;
@@ -525,10 +550,11 @@ void CClient::SetState(EClientState State)
 void CClient::OnEnterGame(bool Dummy)
 {
 	// reset input
-	for(int i = 0; i < 200; i++)
-	{
+	for(int i = 0; i < INPUT_RING_SIZE; i++)
 		m_aInputs[Dummy][i].m_Tick = -1;
-	}
+	// bestclient-light
+	for(auto &Entry : m_aInputLookup[Dummy])
+		Entry.m_Tick = -1, Entry.m_Slot = 0;
 	m_aCurrentInput[Dummy] = 0;
 
 	// reset snapshots
@@ -2192,17 +2218,31 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 
 			// adjust our prediction time
 			int64_t Target = 0;
-			for(int k = 0; k < 200; k++)
+			// bestclient-light: exact match via lookup, linear fallback
+			int InputSlot = -1;
+			const int LookupIndex = ((InputPredTick % INPUT_RING_SIZE) + INPUT_RING_SIZE) % INPUT_RING_SIZE;
+			const CInputLookup &Lookup = m_aInputLookup[Conn][LookupIndex];
+			if(Lookup.m_Tick == InputPredTick && Lookup.m_Slot >= 0 && Lookup.m_Slot < INPUT_RING_SIZE &&
+				m_aInputs[Conn][Lookup.m_Slot].m_Tick == InputPredTick)
+				InputSlot = Lookup.m_Slot;
+			else
 			{
-				if(m_aInputs[Conn][k].m_Tick == InputPredTick)
+				for(int k = 0; k < INPUT_RING_SIZE; k++)
 				{
-					Target = m_aInputs[Conn][k].m_PredictedTime + (Now - m_aInputs[Conn][k].m_Time);
-					if(g_Config.m_TcSmoothPredictionMargin)
-						Target = Target - (int64_t)((TimeLeft / 1000.0f) * time_freq()) + m_aInputs[Conn][k].m_PredictionMargin;
-					else
-						Target = Target - (int64_t)((TimeLeft / 1000.0f) * time_freq());
-					break;
+					if(m_aInputs[Conn][k].m_Tick == InputPredTick)
+					{
+						InputSlot = k;
+						break;
+					}
 				}
+			}
+			if(InputSlot != -1)
+			{
+				Target = m_aInputs[Conn][InputSlot].m_PredictedTime + (Now - m_aInputs[Conn][InputSlot].m_Time);
+				if(g_Config.m_TcSmoothPredictionMargin)
+					Target = Target - (int64_t)((TimeLeft / 1000.0f) * time_freq()) + m_aInputs[Conn][InputSlot].m_PredictionMargin;
+				else
+					Target = Target - (int64_t)((TimeLeft / 1000.0f) * time_freq());
 			}
 
 			if(Target)

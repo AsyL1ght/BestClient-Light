@@ -1643,6 +1643,10 @@ Others offset
 == 其他玩家偏移
 
 [BestClient Light]
+Hook logic
+== 钩子逻辑
+
+[BestClient Light]
 Hook amount
 == 钩子偏移
 
