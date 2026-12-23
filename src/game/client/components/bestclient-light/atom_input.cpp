@@ -2,10 +2,17 @@
 #include "atom_input.h"
 
 #include <base/dbg.h>
+#include <base/io.h>
 #include <base/math.h>
+#include <base/str.h>
 #include <base/time.h>
 
+#include <engine/client.h>
+#include <engine/console.h>
+#include <engine/graphics.h>
 #include <engine/shared/config.h>
+#include <engine/storage.h>
+#include <engine/textrender.h>
 
 #include <game/client/components/controls.h>
 #include <game/client/gameclient.h>
@@ -32,7 +39,11 @@ float CAtomInput::Amount() const
 
 bool CAtomInput::Others() const
 {
-	return IsActive() && g_Config.m_BclAtomInputOthers != 0 && OthersAmountMs() > 0.0f;
+	if(!IsActive() || g_Config.m_BclAtomInputOthers == 0 || OthersAmountMs() <= 0.0f)
+		return false;
+	if(g_Config.m_BclAtomInputPreInput != 0 && !GameClient()->m_ReceivedPreInput)
+		return false;
+	return true;
 }
 
 float CAtomInput::SelfAmountMs() const
@@ -66,6 +77,8 @@ uint64_t CAtomInput::ConfigStamp() const
 	Mix((uint64_t)g_Config.m_BclAtomInputAdapt);
 	Mix((uint64_t)g_Config.m_BclAtomInputInterp);
 	Mix((uint64_t)g_Config.m_BclAtomInputSafe);
+	Mix((uint64_t)g_Config.m_BclAtomInputAccel);
+	Mix((uint64_t)g_Config.m_BclAtomInputPreInput);
 	Mix((uint64_t)g_Config.m_ClDummy);
 	return Stamp;
 }
@@ -114,9 +127,12 @@ float CAtomInput::SelfMaxMs() const
 
 float CAtomInput::OthersMaxMs() const
 {
-	// Others deliberately use one fixed amount: this keeps their movement as
-	// smooth as the Best/Ancient "immediate" modes and avoids hook/freeze jumps.
-	return Others() ? OthersAmountMs() : 0.0f;
+	if(!Others())
+		return 0.0f;
+	float MaxMs = OthersAmountMs();
+	if(g_Config.m_BclAtomInputHook)
+		MaxMs = std::max(MaxMs, HookAmountMs());
+	return MaxMs;
 }
 
 int CAtomInput::SelfTickOffset() const
@@ -165,8 +181,26 @@ void CAtomInput::OnReset()
 		m_aCachedStepMs[i] = 0.0f;
 		m_aCachedTick[i] = -1;
 		m_aCachedStamp[i] = 0;
+		m_aOthersSmoothedMs[i] = 0.0f;
+		m_aOthersSmoothedTick[i] = -1;
+		m_aOthersLastState[i] = STATE_OFF;
 	}
 	ResetActions();
+	ResetStats();
+	m_HudState = STATE_OFF;
+	m_HudTargetMs = 0.0f;
+	m_HudRawTargetMs = 0.0f;
+	m_HudSmoothedMs = 0.0f;
+	m_HudFade = 1.0f;
+	m_HudAccel = 1.0f;
+	m_HudTick = -1;
+	m_HudValid = false;
+	m_HudClamped = false;
+	m_HudHorizonMs = 0.0f;
+}
+
+void CAtomInput::ResetStats() const
+{
 	m_LastDebugTime = 0;
 	m_DebugTicks = 0;
 	m_DebugInvalidSamples = 0;
@@ -179,6 +213,122 @@ void CAtomInput::OnReset()
 	}
 	m_DebugLastOthersCount = 0;
 	m_DebugLastOthersPreInput = 0;
+}
+
+void CAtomInput::OnConsoleInit()
+{
+	Console()->Register("atom_status", "", CFGFLAG_CLIENT, [](IConsole::IResult *, void *pUserData) { static_cast<CAtomInput *>(pUserData)->ConStatus(); }, this, "Show Atom input state, target and session statistics");
+	Console()->Register("atom_reset_stats", "", CFGFLAG_CLIENT, [](IConsole::IResult *, void *pUserData) { static_cast<CAtomInput *>(pUserData)->ConResetStats(); }, this, "Reset Atom input session statistics");
+	Console()->Register("atom_dump", "", CFGFLAG_CLIENT, [](IConsole::IResult *, void *pUserData) { static_cast<CAtomInput *>(pUserData)->ConDump(); }, this, "Write atom_stats.csv with current Atom input session statistics");
+}
+
+void CAtomInput::ConStatus()
+{
+	const char *pState = StateName(m_HudState);
+	dbg_msg("atom", "status: %s smoothed=%.1f target=%.1f raw=%.1f tick=%d fade=%.2f accel=%.2f clamp=%d valid=%d horizon=%.1f",
+		pState, m_HudSmoothedMs, m_HudTargetMs, m_HudRawTargetMs, m_HudTick, m_HudFade, m_HudAccel,
+		m_HudClamped ? 1 : 0, m_HudValid ? 1 : 0, m_HudHorizonMs);
+	const float InvalidPct = m_DebugTicks > 0 ? 100.0f * (float)m_DebugInvalidSamples / (float)m_DebugTicks : 0.0f;
+	dbg_msg("atom", "stats: ticks=%d invalid=%d (%.1f%%) transitions=%d clamped=%d",
+		m_DebugTicks, m_DebugInvalidSamples, InvalidPct, m_DebugTransitions, m_DebugClampTicks);
+}
+
+void CAtomInput::ConResetStats()
+{
+	ResetStats();
+	dbg_msg("atom", "stats reset");
+}
+
+void CAtomInput::ConDump()
+{
+	char aPath[64];
+	str_format(aPath, sizeof(aPath), "atom_stats.csv");
+	IOHANDLE File = Storage()->OpenFile(aPath, IOFLAG_WRITE, IStorage::TYPE_SAVE);
+	if(!File)
+	{
+		dbg_msg("atom", "could not open %s", aPath);
+		return;
+	}
+	char aBuf[256];
+	int Len = str_format(aBuf, sizeof(aBuf), "metric,value\n");
+	io_write(File, aBuf, Len);
+	Len = str_format(aBuf, sizeof(aBuf), "mode,%d\n", g_Config.m_BclInputs);
+	io_write(File, aBuf, Len);
+	Len = str_format(aBuf, sizeof(aBuf), "ticks,%d\n", m_DebugTicks);
+	io_write(File, aBuf, Len);
+	Len = str_format(aBuf, sizeof(aBuf), "invalid,%d\n", m_DebugInvalidSamples);
+	io_write(File, aBuf, Len);
+	Len = str_format(aBuf, sizeof(aBuf), "clamped,%d\n", m_DebugClampTicks);
+	io_write(File, aBuf, Len);
+	Len = str_format(aBuf, sizeof(aBuf), "transitions,%d\n", m_DebugTransitions);
+	io_write(File, aBuf, Len);
+	for(int State = 0; State < (int)std::size(m_DebugStateTicks); State++)
+	{
+		const float Avg = m_DebugStateTicks[State] > 0 ? (float)(m_DebugStateSumMs[State] / m_DebugStateTicks[State]) : 0.0f;
+		Len = str_format(aBuf, sizeof(aBuf), "state_%s_ticks,%d\n", StateName(State), m_DebugStateTicks[State]);
+		io_write(File, aBuf, Len);
+		Len = str_format(aBuf, sizeof(aBuf), "state_%s_avg_ms,%.3f\n", StateName(State), Avg);
+		io_write(File, aBuf, Len);
+	}
+	Len = str_format(aBuf, sizeof(aBuf), "hud_state,%s\nhud_smoothed_ms,%.3f\nhud_target_ms,%.3f\nhud_raw_ms,%.3f\nhud_fade,%.3f\nhud_accel,%.3f\n",
+		StateName(m_HudState), m_HudSmoothedMs, m_HudTargetMs, m_HudRawTargetMs, m_HudFade, m_HudAccel);
+	io_write(File, aBuf, Len);
+	io_close(File);
+	dbg_msg("atom", "saved %s", aPath);
+}
+
+void CAtomInput::OnRender()
+{
+	if(!g_Config.m_BclAtomInputHud || !IsActive())
+		return;
+	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
+		return;
+	if(m_HudTick <= 0 || (GameClient()->m_Menus.IsActive() && !g_Config.m_BclAtomInputDebug))
+		return;
+	if(GameClient()->m_GameConsole.IsActive())
+		return;
+
+	const float Width = 300.0f * Graphics()->ScreenAspect();
+	const float Height = 300.0f;
+	Graphics()->MapScreenToSize(Width, Height);
+
+	const float X = 8.0f;
+	const float Y = 8.0f;
+	const float W = 122.0f;
+	const float H = 37.0f;
+	Graphics()->DrawRect(X, Y, W, H, ColorRGBA(0.0f, 0.0f, 0.0f, 0.55f), IGraphics::CORNER_ALL, 4.0f);
+
+	char aBuf[128];
+	str_format(aBuf, sizeof(aBuf), "ATOM  %s", StateName(m_HudState));
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.95f);
+	TextRender()->Text(X + 5.0f, Y + 2.0f, 5.0f, aBuf, -1.0f);
+
+	const float MaxMs = std::max(1.0f, SelfMaxMs());
+	const float BarX = X + 5.0f;
+	const float BarW = W - 10.0f;
+	const float TargetFrac = std::clamp(m_HudTargetMs / MaxMs, 0.0f, 1.0f);
+	const float SmoothFrac = std::clamp(m_HudSmoothedMs / MaxMs, 0.0f, 1.0f);
+	Graphics()->DrawRect(BarX, Y + 10.0f, BarW, 2.2f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f), IGraphics::CORNER_NONE, 0.0f);
+	Graphics()->DrawRect(BarX, Y + 10.0f, BarW * TargetFrac, 2.2f, ColorRGBA(0.45f, 0.70f, 1.0f, 0.55f), IGraphics::CORNER_NONE, 0.0f);
+	Graphics()->DrawRect(BarX, Y + 10.0f, BarW * SmoothFrac, 2.2f, ColorRGBA(0.35f, 1.0f, 0.55f, 0.95f), IGraphics::CORNER_NONE, 0.0f);
+
+	str_format(aBuf, sizeof(aBuf), "%.1f / %.1f ms  %s", m_HudSmoothedMs, m_HudTargetMs,
+		m_HudClamped ? "CLAMP" : (m_HudValid ? "OK" : "INVALID"));
+	TextRender()->TextColor(0.78f, 0.86f, 1.0f, 0.95f);
+	TextRender()->Text(X + 5.0f, Y + 15.0f, 4.2f, aBuf, -1.0f);
+
+	str_format(aBuf, sizeof(aBuf), "fade %.2f  accel %.2f  raw %.1f", m_HudFade, m_HudAccel, m_HudRawTargetMs);
+	TextRender()->TextColor(0.65f, 0.75f, 0.85f, 0.9f);
+	TextRender()->Text(X + 5.0f, Y + 22.0f, 4.0f, aBuf, -1.0f);
+
+	if(g_Config.m_BclAtomInputDebug)
+	{
+		const float InvalidPct = m_DebugTicks > 0 ? 100.0f * (float)m_DebugInvalidSamples / (float)m_DebugTicks : 0.0f;
+		str_format(aBuf, sizeof(aBuf), "inv %.1f%%  tr %d  tick %d", InvalidPct, m_DebugTransitions, m_HudTick);
+		TextRender()->TextColor(0.60f, 0.70f, 0.80f, 0.85f);
+		TextRender()->Text(X + 5.0f, Y + 29.0f, 3.6f, aBuf, -1.0f);
+	}
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 void CAtomInput::ResetActions()
@@ -311,6 +461,8 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 			Profile.m_LastTick = PredTick;
 		}
 
+		UpdateAccelFade(GameClient, ClientId, PredTick);
+
 		const bool RecentFlip = Profile.m_LastFlipTick >= 0 && (PredTick - Profile.m_LastFlipTick) <= 1;
 		const vec2 Vel = GameClient.m_aClients[ClientId].m_Predicted.m_Vel;
 		const bool VerticalDominant = absolute(Vel.y) > std::max(1.75f, absolute(Vel.x) + 0.5f);
@@ -340,25 +492,28 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 
 	if(Local)
 	{
-		const float BaseMs = Amount();
-		if(BaseMs <= 0.0f)
+		const float RawBaseMs = Amount();
+		if(RawBaseMs <= 0.0f)
 		{
 			StateOut = STATE_OFF;
 			return 0.0f;
 		}
+		const float AccelFade = Conn >= 0 ? std::clamp(m_aProfile[Conn].m_AccelFade, 0.0f, 1.0f) : 1.0f;
+		const float MoveBaseMs = RawBaseMs * AccelFade;
 
 		switch(StateOut)
 		{
 		case STATE_HOOK_SELF:
 			return HookAmountMs();
 		case STATE_FROZEN:
-			return BaseMs * (1.0f - 0.50f * Adaptation());
+			return RawBaseMs * (1.0f - 0.50f * Adaptation());
 		case STATE_TURN:
-			return BaseMs * (1.0f - 0.45f * Adaptation());
+			return MoveBaseMs * (1.0f - 0.45f * Adaptation());
 		case STATE_RECOVER:
+			return RawBaseMs;
 		case STATE_CRUISE:
 		default:
-			return BaseMs;
+			return MoveBaseMs;
 		}
 	}
 
@@ -368,10 +523,17 @@ float CAtomInput::ComputeTargetMs(const CGameClient &GameClient, int ClientId, i
 		return 0.0f;
 	}
 
-	// For other players a constant offset is much smoother than following
-	// their hook/freeze state: those signals can flicker between snapshots,
-	// which looks like teleporting and adds visible delay.
-	return OthersAmountMs();
+	const float OthersBaseMs = OthersAmountMs();
+	switch(StateOut)
+	{
+	case STATE_HOOK_LINKED:
+		return HookEnabled ? HookAmountMs() : OthersBaseMs;
+	case STATE_FROZEN:
+		return OthersBaseMs * (1.0f - 0.50f * Adaptation());
+	case STATE_CRUISE:
+	default:
+		return OthersBaseMs;
+	}
 }
 
 float CAtomInput::StabilizedAmountMs(const CGameClient &GameClient, int ClientId) const
@@ -431,7 +593,45 @@ float CAtomInput::StabilizedAmountMs(const CGameClient &GameClient, int ClientId
 		Profile.m_SmoothedMs = ResultMs;
 		m_aLastTargetMs[Conn] = TargetMs;
 
+		if(g_Config.m_BclAtomInputHud || g_Config.m_BclAtomInputDebug)
+		{
+			int HudTicks = 0;
+			float HudIntra = 0.0f;
+			SplitAmount(GameClient, ResultMs, HudTicks, HudIntra);
+			m_HudState = State;
+			m_HudTargetMs = TargetMs;
+			m_HudRawTargetMs = RawTargetMs;
+			m_HudSmoothedMs = ResultMs;
+			m_HudFade = std::clamp(Profile.m_SafeFade, 0.0f, 1.0f);
+			m_HudAccel = std::clamp(Profile.m_AccelFade, 0.0f, 1.0f);
+			m_HudTick = PredTick;
+			m_HudValid = IsValidPredSample(GameClient, ClientId, PredTick + HudTicks, HudIntra);
+			m_HudClamped = Clamped;
+			m_HudHorizonMs = MaxAvailableMs;
+		}
+
 		DebugOutput(GameClient, ClientId, State, RawTargetMs, TargetMs, ResultMs, PredTick, Clamped, MaxAvailableMs);
+	}
+	else
+	{
+		// Smooth the hook/freeze transitions for other players with a short
+		// EMA and snap only after a gap (spectating, reconnect, long stall).
+		float &SmoothedMs = m_aOthersSmoothedMs[ClientId];
+		const int LastTick = m_aOthersSmoothedTick[ClientId];
+		const bool Snap = LastTick < 0 || LastTick > PredTick || PredTick - LastTick > 25 ||
+				  m_aOthersLastState[ClientId] == STATE_OFF;
+		if(Snap)
+			SmoothedMs = TargetMs;
+		else if(LastTick != PredTick)
+		{
+			const float Blend = TargetMs < SmoothedMs ? 0.50f : 0.30f;
+			SmoothedMs += (TargetMs - SmoothedMs) * Blend;
+		}
+		m_aOthersSmoothedTick[ClientId] = PredTick;
+		m_aOthersLastState[ClientId] = State;
+		const float UpperMs = std::min(OthersMaxMs(), MaxAvailableMs);
+		ResultMs = std::clamp(SmoothedMs, 0.0f, UpperMs);
+		SmoothedMs = ResultMs;
 	}
 
 	StoreCachedAmount(ClientId, PredTick, StepMs, Stamp, ResultMs);
@@ -562,6 +762,37 @@ void CAtomInput::UpdateSafetyFade(const CGameClient &GameClient, int ClientId, i
 	Profile.m_SafeFadeTick = PredTick;
 }
 
+void CAtomInput::UpdateAccelFade(const CGameClient &GameClient, int ClientId, int PredTick) const
+{
+	const int Conn = LocalConn(GameClient, ClientId);
+	if(Conn < 0)
+		return;
+	CAtomProfile &Profile = m_aProfile[Conn];
+	if(Profile.m_AccelVelTick == PredTick)
+		return;
+
+	const vec2 Vel = GameClient.m_aClients[ClientId].m_Predicted.m_Vel;
+	if(Profile.m_AccelVelTick < 0 || Profile.m_AccelVelTick > PredTick)
+	{
+		Profile.m_AccelVel = Vel;
+		Profile.m_AccelFade = 1.0f;
+		Profile.m_AccelVelTick = PredTick;
+		return;
+	}
+
+	const float Strength = std::clamp(g_Config.m_BclAtomInputAccel / 100.0f, 0.0f, 1.0f);
+	const float DV = length(Vel - Profile.m_AccelVel);
+	const float Speed = std::max(length(Vel), length(Profile.m_AccelVel));
+	const float Relative = DV / std::max(Speed, 4.0f);
+	const float Impulse = std::clamp(Relative * 0.25f, 0.0f, 0.35f);
+	const float TargetFade = 1.0f - Strength * Impulse;
+	// Velocity changes are transient: drop the target quickly, then let the
+	// offset ramp back to full within a few predicted ticks.
+	Profile.m_AccelFade = TargetFade < Profile.m_AccelFade ? TargetFade : std::min(TargetFade, Profile.m_AccelFade + 0.18f);
+	Profile.m_AccelVel = Vel;
+	Profile.m_AccelVelTick = PredTick;
+}
+
 vec2 CAtomInput::SamplePos(const CGameClient &GameClient, int ClientId, float AmountMs, bool SafeGuard) const
 {
 	const float PredIntraTick = GameClient.Client()->PredIntraGameTick(g_Config.m_ClDummy);
@@ -594,18 +825,40 @@ vec2 CAtomInput::SamplePos(const CGameClient &GameClient, int ClientId, float Am
 		return Pos;
 
 	// Fade the speculative offset back to the regular predicted position
-	// instead of snapping to it on a hook/freeze transition, and relax the
-	// overshoot clamp while doing so.
+	// instead of snapping to it on a hook/freeze transition. The overshoot
+	// clamp is anisotropic: along the regular velocity the normal margin is
+	// allowed, sideways excursions (which the prediction rarely justifies)
+	// are kept much tighter and scaled independently from forward motion.
 	const vec2 Anchored = mix(Pos, RegularPos, Fade);
-	const float BaseMaxAdvance = std::max(24.0f, length(Client.m_RegularPredicted.m_Vel) * (AmountMs / 1000.0f) * 1.75f + 18.0f);
-	const float RelaxedMaxAdvance = std::max(96.0f, BaseMaxAdvance * 2.0f + 48.0f);
-	const float MaxAdvance = BaseMaxAdvance + (RelaxedMaxAdvance - BaseMaxAdvance) * (1.0f - Fade);
 	const vec2 Delta = Anchored - RegularPos;
-	const float DeltaLength = length(Delta);
-	if(DeltaLength > MaxAdvance && DeltaLength > 0.0f)
-		Pos = RegularPos + Delta * (MaxAdvance / DeltaLength);
+	const vec2 Vel = Client.m_RegularPredicted.m_Vel;
+	const float Speed = length(Vel);
+	const float Sec = AmountMs / 1000.0f;
+	const float BaseMaxParallel = std::max(24.0f, Speed * Sec * 1.75f + 18.0f);
+	const float BaseMaxPerp = std::max(10.0f, Speed * Sec * 0.35f + 8.0f);
+	const float RelaxedMaxParallel = std::max(96.0f, BaseMaxParallel * 2.0f + 48.0f);
+	const float RelaxedMaxPerp = std::max(48.0f, BaseMaxPerp * 2.0f + 24.0f);
+	const float MaxParallel = BaseMaxParallel + (RelaxedMaxParallel - BaseMaxParallel) * (1.0f - Fade);
+	const float MaxPerp = BaseMaxPerp + (RelaxedMaxPerp - BaseMaxPerp) * (1.0f - Fade);
+
+	vec2 Clamped = Delta;
+	if(Speed > 4.0f)
+	{
+		const vec2 Axis = Vel / Speed;
+		const float Along = dot(Delta, Axis);
+		const vec2 PerpVec = Delta - Axis * Along;
+		const float Perp = length(PerpVec);
+		const float ClampedAlong = std::clamp(Along, -MaxParallel, MaxParallel);
+		const vec2 ClampedPerp = Perp > MaxPerp && Perp > 0.0f ? PerpVec * (MaxPerp / Perp) : PerpVec;
+		Clamped = Axis * ClampedAlong + ClampedPerp;
+	}
 	else
-		Pos = Anchored;
+	{
+		const float DeltaLength = length(Delta);
+		if(DeltaLength > MaxParallel && DeltaLength > 0.0f)
+			Clamped = Delta * (MaxParallel / DeltaLength);
+	}
+	Pos = RegularPos + Clamped;
 
 	return Pos;
 }

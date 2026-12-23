@@ -23,6 +23,8 @@ public:
 
 	int Sizeof() const override { return sizeof(*this); }
 	void OnReset() override;
+	void OnConsoleInit() override;
+	void OnRender() override;
 
 	bool IsActive() const;
 	float Amount() const;
@@ -71,6 +73,11 @@ private:
 		// predicted/regular state mismatch and recovers slowly afterwards.
 		float m_SafeFade = 1.0f;
 		int m_SafeFadeTick = -1;
+		// Acceleration damping: 1 = no damping, lower = quicker velocity
+		// changes shrink the target offset.
+		float m_AccelFade = 1.0f;
+		vec2 m_AccelVel = vec2(0.0f, 0.0f);
+		int m_AccelVelTick = -1;
 	};
 
 	float TickMs(const CGameClient &GameClient) const;
@@ -93,7 +100,12 @@ private:
 	vec2 SamplePos(const CGameClient &GameClient, int ClientId, float AmountMs, bool SafeGuard) const;
 	void UpdateSafetyFade(const CGameClient &GameClient, int ClientId, int PredTick) const;
 	bool StateChanged(const CGameClient &GameClient, int ClientId) const;
+	void UpdateAccelFade(const CGameClient &GameClient, int ClientId, int PredTick) const;
 	void DebugOutput(const CGameClient &GameClient, int ClientId, int State, float RawTargetMs, float TargetMs, float SmoothedMs, int PredTick, bool Clamped, float MaxAvailableMs) const;
+	void ResetStats() const;
+	void ConStatus();
+	void ConResetStats();
+	void ConDump();
 	static const char *StateName(int State);
 	static const char *StateReason(int State);
 
@@ -123,6 +135,25 @@ private:
 	mutable int64_t m_LastDebugTime = 0;
 	mutable int m_DebugLastOthersCount = 0;
 	mutable int m_DebugLastOthersPreInput = 0;
+
+	// Adaptive smoothing for other players (per client): hook/freeze state
+	// changes are followed through an EMA instead of a constant offset.
+	mutable float m_aOthersSmoothedMs[MAX_CLIENTS] = {};
+	mutable int m_aOthersSmoothedTick[MAX_CLIENTS] = {};
+	mutable int m_aOthersLastState[MAX_CLIENTS] = {};
+
+	// Compact HUD snapshot (updated once per local predicted tick when the
+	// HUD or debug output is enabled).
+	mutable int m_HudState = STATE_OFF;
+	mutable float m_HudTargetMs = 0.0f;
+	mutable float m_HudRawTargetMs = 0.0f;
+	mutable float m_HudSmoothedMs = 0.0f;
+	mutable float m_HudFade = 1.0f;
+	mutable float m_HudAccel = 1.0f;
+	mutable int m_HudTick = -1;
+	mutable bool m_HudValid = false;
+	mutable bool m_HudClamped = false;
+	mutable float m_HudHorizonMs = 0.0f;
 };
 
 #endif

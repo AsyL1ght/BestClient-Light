@@ -1,25 +1,26 @@
 /* Copyright © 2026 BestProject Team */
-#include <engine/shared/config.h>
-#include <engine/storage.h>
-#include <engine/textrender.h>
-#include <engine/font_icons.h>
-#include <engine/graphics.h>
-#include <engine/client.h>
-#include <engine/keys.h>
-#include <engine/updater.h>
-
 #include <base/io.h>
 #include <base/math.h>
 #include <base/str.h>
 #include <base/time.h>
 
-#include <cstdlib>
+#include <engine/client.h>
+#include <engine/font_icons.h>
+#include <engine/graphics.h>
+#include <engine/keys.h>
+#include <engine/shared/config.h>
+#include <engine/storage.h>
+#include <engine/textrender.h>
+#include <engine/updater.h>
+
+#include <generated/client_data.h>
+#include <generated/protocol.h>
 
 #include <game/client/bc_menu_badges.h>
 #include <game/client/bc_ui_animations.h>
-#include <game/client/components/bestclient-light/fast_actions.h>
 #include <game/client/components/bestclient-light/bestclient-light.h>
 #include <game/client/components/bestclient-light/cursor_trail.h>
+#include <game/client/components/bestclient-light/fast_actions.h>
 #include <game/client/components/bestclient-light/media_decoder.h>
 #include <game/client/components/bestclient-light/menu_media_background.h>
 #include <game/client/components/bestclient-light/settings_search.h>
@@ -33,11 +34,9 @@
 #include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
 
-#include <generated/client_data.h>
-#include <generated/protocol.h>
-
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -2068,7 +2067,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 	else if(InputsMode == BC_INPUTS_ANCIENT)
 		InputsFieldLines = 3.0f;
 	else if(InputsMode == BC_INPUTS_ATOM)
-		InputsFieldLines = g_Config.m_BclAtomInputHook ? 10.0f : 9.0f;
+		InputsFieldLines = g_Config.m_BclAtomInputHook ? 13.0f : 12.0f;
 	const float InputsModeFieldsHeight = InputsFieldLines * (MarginSmall + LineSize);
 	const float InputsExpandedTargetHeight = 2.0f * (MarginSmall + LineSize) + InputsModeFieldsHeight;
 	const float InputsExpandedHeight = BC_MODULE_REVEAL(InputsEnabled, InputsExpandedTargetHeight, Client()->RenderFrameTime());
@@ -2346,6 +2345,10 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputPreInput, BcLocalize("Wait for preinput"), &g_Config.m_BclAtomInputPreInput, &Content, LineSize);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
 			const int OldAtomHook = g_Config.m_BclAtomInputHook;
 			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputHook, BcLocalize("Hook amount"), &g_Config.m_BclAtomInputHook, &Content, LineSize);
 			if(!OldAtomHook && g_Config.m_BclAtomInputHook && g_Config.m_BclAtomInputHookAmount <= 0)
@@ -2356,6 +2359,10 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 				InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
 				DoSliderWithScaledValue(&g_Config.m_BclAtomInputHookAmount, &g_Config.m_BclAtomInputHookAmount, &Button, BcLocalize("Hook amount"), 1, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
 			}
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputAccel, &g_Config.m_BclAtomInputAccel, &Button, BcLocalize("Accel damping"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
 
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
@@ -2404,7 +2411,13 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
-			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputDebug, BcLocalize("Debug"), &g_Config.m_BclAtomInputDebug, &Content, LineSize);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputHud, BcLocalize("HUD overlay"), &g_Config.m_BclAtomInputHud, &Content, LineSize);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			int DebugLevel = g_Config.m_BclAtomInputDebug;
+			if(DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputDebug, BcLocalize("Debug"), &DebugLevel, &Content, LineSize))
+				g_Config.m_BclAtomInputDebug = (g_Config.m_BclAtomInputDebug + 1) % 3;
 		}
 
 		Ui()->ClipDisable();
