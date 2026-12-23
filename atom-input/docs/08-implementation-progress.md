@@ -3,13 +3,14 @@
 Обновлено: 2026-12-24. Ниже журнал по датам: ранние записи (с 2026-12-15)
 оставлены как история; актуальные изменения — в разделе «Актуальное состояние».
 
-## Актуальное состояние (2026-12-24, после этапа 5 + фиксы `a8401db`)
+## Актуальное состояние (2026-12-24, после этапа 5 + фиксы `a8401db` + `e3282d8`)
 
 Ветка `feature/atom-input` в `C:\Users\AsyL1ght\Documents\BestClient-Light`;
 последние коммиты:
 
 | Коммит | Содержание |
 |---|---|
+| `e3282d8` | Оптимизации/чистка: `CClient::GetInput` — O(1) lookup `m_aInputLookup` по точному тику (с валидацией и прежним линейным fallback); lookup обновляется в `SendInput`, сбрасывается в `OnEnterGame`; `INPUT_RING_SIZE=200`; `NETMSG_INPUTTIMING` тоже через lookup; `ConfigStamp(GameClient)` + `m_ClPredictDummy` + `m_ReceivedPreInput`; `DebugOutput` копит статистику при `debug 0` (вывод только при `>0`); подписи чекбоксов Light/Atom `Hook amount` → `Hook logic` (слайдер не тронут), поиск и ru/zh |
 | `a8401db` | Фиксы: Safety-fade инверсия (`m_SafeFade` — вес якоря: 0 в покое, `+0.5` на смене, `-0.25`/тик; `mix(Pos, RegularPos, Fade)`, лимиты `Base → Relaxed` по Fade), источник ошибки feedback (`m_aPredPos[Tick % 200]` вместо `Cur` дважды), шкала `m_FeedbackDecayTick` (`PredGameTick`), `ResetStats` чистит debug-кэш; чистка мёртвого кода и `CGameClient::HasFastInput()` + один `GetFastInputPos` |
 | `c4fbf20` | Этап 5: `bcl_atom_input_smooth` (0..100%, 0 = выкл): конверт `m_TurnBlend` с плавным спадом (`0.50-0.34*Smooth`/тик) и импульсами от флипа/резкого ускорения, `STATE_TURN` с масштабом blend, плавный `RECOVER` (`RecoverBlend`), `tb=` в debug, слайдер `State smoothing`, `InputsFieldLines` 20/19, переводы |
 | `142d099` | Этап 4: `bcl_atom_input_dummy_amount` (профиль dummy: своё базовое смещение, `LocalBaseAmountMs`, учёт в `IsActive`/`SelfMaxMs`/`HasFastInput`), `bcl_atom_input_turn_damp_x` (горизонтальный TURN, default 0 = выкл), плавный `m_HookBlend` (вход +0.35/тик, выход -0.18/тик, снэп 0.35), `hb=` в debug, слайдеры `Dummy offset`/`Turn damping X`, `InputsFieldLines` 19/18, переводы |
@@ -85,13 +86,14 @@ Tick)`; сравнивается `m_aPredPos[Tick % 200]` (если `m_aPredTick
 (`error_samples`, `error_avg_units`, `error_max_units`, `feedback_scale`,
 `hud_error_units`). См. `12-atom-stage3-error-feedback.md`.
 
-Сборка: `scripts/build-client.ps1` (`-Config Debug|Release`); обе проходят
-после `a8401db`. `clang-format --dry-run --Werror` по `atom_input.h/.cpp` и
-`menus_bestclient-light.cpp` проходит; `git diff --check` чистый.
-`a8401db` собран в `build-release\DDNet.exe` (7939072 байт, SHA256
-`42F327B95551CFF44447EB1D33D3F586B29051AFC5FB163887C5288DE74DE7AF`) и
-**скопирован в D: 2026-12-24 03:03**, когда игра была закрыта (SHA256
-источника и цели совпали).
+Сборка: `scripts/build-client.ps1` (`-Config Debug|Release`); Debug и Release
+проходят после `a8401db` и `e3282d8`. `clang-format --dry-run --Werror` по
+`atom_input.h/.cpp` проходит; изменённые диапазоны `client.cpp/h` и
+`menus_bestclient-light.cpp` отформатированы; `git diff --check` чистый.
+`e3282d8` собран в `build-release\DDNet.exe` (7939584 байт, SHA256
+`36F017D3E1E4082C4D3C2FDD0FDA74183FB543B0FA908912BBD111F1BCA92687`) и
+**скопирован в D: 2026-12-24 03:21**, когда игра была закрыта (SHA256
+источника и цели совпали; переводы в D: тоже обновлены).
 
 Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - этап 2 (Hermite + damping + пресеты, `9ef1d85`) **скопирован 2026-12-24
@@ -114,6 +116,11 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   SHA256 `2D3D5BE2...073400F6`), SHA256 источника и цели совпали
   (`42F327B9...8DE74DE7AF`), длина 7939072; файлы переводов в D: сверены —
   совпадают с исходниками (не менялись).
+- `e3282d8` **скопирован 2026-12-24 03:21**, когда игра была закрыта:
+  бэкап `DDNet.exe.bak-20261224-032111` (в нём `a8401db`, 7939072, SHA256
+  `42F327B9...8DE74DE7AF`), SHA256 источника и цели совпали
+  (`36F017D3...1BCA92687`), длина 7939584; переводы в D: обновлены с
+  бэкапами `*.bak-20261224-032111`.
 
 Осталось:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput,
@@ -133,36 +140,44 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   feedback 0, adaptation 100%, turn 45, frozen 50, dummy 0, turn X 0,
   smooth 0, interp Smooth, safety off) — не менять без спроса.
 
-## Официальный DDNet (следующая задача после Atom, не начата)
+## Улучшения ядра и интеграции (BestClient-Light, следующая задача, начата)
 
-Пользователь: «а затем уже сохраним в гит и пойдём менять официальный клиент».
-После `a8401db`/`6bae073` (клиент) и `429fa69` (`atom-input`) исходников DDNet в
-рабочей папке НЕТ: в `D:\SteamLibrary\steamapps\common\DDraceNetwork` только
-установленная игра. Предложено клонировать `https://github.com/ddnet/ddnet` в
-`Documents\ddnet-official` и подтвердить объём: (а) оптимизации/чистка ядра или
-(б) плюс перенос Atom целиком. Кандидаты — ниже:
+Пользователь: «зачем официальный клонировать? просто в том клиенте будем менять
+файлы официального клиента для улучшения» → работаем с upstream-файлами внутри
+`BestClient-Light`; отдельный клон `Documents\ddnet-official` удалён
+2026-12-24 по просьбе пользователя. Установленную игру в
+`D:\SteamLibrary\steamapps\common\DDraceNetwork` не трогать. Ограничение: не
+добавлять аимбот/автохук/автоматизацию; сохранять лицензии/notice.
 
-1. `CClient::GetInput` — скан 200 слотов на каждый вызов (`client.cpp:460-474`,
-   апстримный `TODO: OPT`), ×2 (main/dummy) на тик; доступ по `Tick % N` с
-   проверкой `m_Tick == Tick`, fallback на скан.
-2. Магическое `200`: кольца `m_aInputs`, `m_aPredPos/m_aPredVel/m_aPredTick`
+Сделано в `e3282d8`:
+- `GetInput` — O(1) lookup по точному тику (fallback на прежний скан 200) и
+  lookup в `NETMSG_INPUTTIMING`; `INPUT_RING_SIZE=200` в `client.h/cpp`
+  (`m_aInputs`, reset, `SendInput`, `GetInput`, `OnEnterGame`).
+- `ConfigStamp(GameClient)` учитывает `m_ClPredictDummy` и `m_ReceivedPreInput`.
+- `DebugOutput` обновляет статистику на каждом локальном предсказанном тике
+  независимо от `debug`; `atom_status`/`atom_dump` работают при `debug 0`.
+- Подписи `Hook logic` (чекбоксы Light/Atom) отделены от слайдера `Hook amount`;
+  переводы ru/zh, поиск.
+
+Следующие кандидаты (по возрастанию объёма; пока не начаты):
+1. Магическое `200`: кольца `m_aPredPos/m_aPredVel/m_aPredTick`
    (`gameclient.cpp:3428-3432, 4603-4680`, `fast_practice.cpp:1365`,
-   `client.cpp:465,528`) → именованные константы, helper `PredSlot(Tick)`.
-3. Диспетчер режимов ввода: 5 развилок в `gameclient.cpp` (`GetInputPrediction`,
+   `atom_input.cpp` `% 200`) → именованные константы/helper `PredSlot(Tick)`.
+2. Диспетчер режимов ввода: 5 развилок в `gameclient.cpp` (`GetInputPrediction`,
    `SnapshotInputData`, `SnapshotApplyOffset`, `SnapshotTryGetPredPos`,
-   `GetFastInputPos`, `UpdateRenderedCharacters`) и знание о 10 режимах в
-   `client.cpp:3075-3085` (в форке уже вынесено в `CGameClient::HasFastInput()`,
-   `a8401db`); `BclInputs::AnyOthers()/ImmediateOthers()` не знают Atom/Ancient.
-4. `OnPredict` (`gameclient.cpp:3157+`): цикл `GameTick+1..FinalTickSelf` с
+   `GetFastInputPos`, `UpdateRenderedCharacters`); `HasFastInput` уже вынесен
+   (`a8401db`); `BclInputs::AnyOthers()/ImmediateOthers()` не знают Atom/Ancient.
+3. `OnPredict` (`gameclient.cpp:3157+`): цикл `GameTick+1..FinalTickSelf` с
    `CopyWorld/CopyWorldClean` на каждый репредикт (+до 5 тиков с Atom) — сначала
    профилировать, затем кэш/переигрывание хвоста.
-5. `SendInput` (`client.cpp:386-453`): лишние `mem_copy` через `aSendData`,
+4. `SendInput` (`client.cpp:386-453`): лишние `mem_copy` через `aSendData`,
    поштучная упаковка, dummy-воркэраунд `Force`.
-6. Sub-tick ввод: `ClSubTickAiming`-костыли в `binds.cpp`, `controls.cpp`,
+5. Sub-tick ввод: `ClSubTickAiming`-костыли в `binds.cpp`, `controls.cpp`,
    `atom_input.cpp`, `ancient/azure/cloud/light_input.cpp` → единая очередь
    событий ввода с таймстемпами.
-7. `PredictionMargin()` (`client.cpp:5676-5679`) — константа 10 мс + кастомный
-   `TcSmoothPredictionMargin` → адаптивный margin по RTT/jitter.
+6. `PredictionMargin()` (`client.cpp:5676-5679`) — константа 10 мс + кастомный
+   `TcSmoothPredictionMargin` → адаптивный margin по RTT/jitter (серая зона по
+   влиянию на предсказание).
 8. Правила/лицензии: не добавлять аимбот/автохук/автоматизацию; предсказание —
    клиентская серая зона (правила конкретных серверов); сохранять notice
    (DDNet — zlib-подобная, BestClient-Light — MIT); установленный

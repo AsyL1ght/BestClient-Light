@@ -175,3 +175,13 @@
 | F2 | `bcl_atom_input_feedback 100`, `debug 1`, лаг/резкий ввод | `err` в `self:`/`atom_status` становится ненулевым на расхождениях (раньше всегда 0), `fb` проседает ниже 1.00 и восстанавливается; в `stats:` растут `errors/avg_err/max_err`; при `err` ниже порога `fb=1.00` |
 | F3 | `bcl_atom_input_feedback 100`, высокая латентность | Восстановление `+0.07` на предсказанный тик (`m_FeedbackDecayTick` = `PredGameTick`), не ускоряется на величину латентности; `atom_reset_stats` обнуляет счётчики и не даёт ложного `transition` на следующем debug-тике |
 | F4 | Регресс ввода/рендера | `HasFastInput` (через `CGameClient::HasFastInput()`) включает `CheckNewInput` для всех 10 режимов как раньше; в `UpdateRenderedCharacters` для Atom/Ancient/Cloud/etc. `GetFastInputPos` вызывается не более одного раза на клиента и та же ветка приоритетов (immediate → improved → freeze → ancient → fast) |
+
+## 14. Проверки улучшений `e3282d8` (ядро, статистика, UI)
+
+| # | Проверка | Ожидание |
+|---|---|---|
+| G1 | Обычная игра/спектейт, движение и хуки (`debug 1`) | Ввод и предсказание визуально не изменились; `GetInput` находит тот же тик, что и раньше; при реконнекте/смене карты (`OnEnterGame`) lookup сбрасывается и не отдаёт старый слот |
+| G2 | `bcl_atom_input_debug 0`, затем `atom_status`/`atom_dump` | Счётчики (`ticks`, `transitions`, `error_samples`, `avg_error`, ...) ненулевые и растут без включённого debug-лога; в консоли нет спама `atom:`/`event:` при `debug 0` |
+| G3 | `ConfigStamp`: включить `ClPredictDummy` или получить/сбросить preinput | Кэш `StabilizedAmountMs` пересчитывается сразу (нет кадра со старым `AmountMs` после смены `m_ClPredictDummy`/`m_ReceivedPreInput`) |
+| G4 | Settings → Inputs → Light/Atom, поиск, ru/zh | Чекбокс `Hook logic` / «Логика хука» / «钩子逻辑» отдельно от слайдера `Hook amount`; поиск находит `Hook logic`; поведение настроек не изменилось |
+| G5 | Сборка/формат | Debug+Release собираются; `clang-format --dry-run --Werror` по `atom_input.h/.cpp`, `git diff --check` чистые |

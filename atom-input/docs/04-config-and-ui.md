@@ -101,7 +101,7 @@ else if(InputsMode == BC_INPUTS_ATOM)
 ```
 Строки (актуально): `Cautious / Balanced / Aggressive`, `Prediction offset`,
 `Dummy offset`, `Others offset`, `Atom input others`, `Wait for preinput`,
-`Hook amount` (чекбокс), при включённом хуке — слайдер `Hook amount`,
+`Hook logic` (чекбокс), при включённом хуке — слайдер `Hook amount`,
 `Accel damping`, `Error feedback`, `Adaptation`, `Turn damping`,
 `Turn damping X`, `Frozen damping`, `State smoothing`, `Interpolation`
 (инфо/4 кнопки Linear/Cubic/Smooth/Hermite), `Safety`, `HUD overlay`, `Debug`.
@@ -115,7 +115,7 @@ else if(InputsMode == BC_INPUTS_ATOM)
 | 1a | `DoSliderWithScaledValue` 0..100, шаг 1, «ms» | `m_BclAtomInputDummyAmount` | `Dummy offset` | Добавлено на этапе 4 (0 = как main) |
 | 2 | `DoSliderWithScaledValue` 0..100, шаг 1, «ms» | `m_BclAtomInputOthersAmount` | `Others offset` | Как у Ancient |
 | 3 | `DoButton_CheckBoxAutoVMarginAndSet` | `m_BclAtomInputOthers` | `Atom input others` | Как у Ancient |
-| 4 | `DoButton_CheckBoxAutoVMarginAndSet` | `m_BclAtomInputHook` | `Hook amount` | Как у Light; при включении с 0 — выставить 37 |
+| 4 | `DoButton_CheckBoxAutoVMarginAndSet` | `m_BclAtomInputHook` | `Hook logic` | Как у Light; при включении с 0 — выставить 37 |
 | 5* | `DoSliderWithScaledValue` 1..100, шаг 1, «ms» | `m_BclAtomInputHookAmount` | `Hook amount` | Только если hook включён |
 | 6 | `DoScrollbarOption` 0..100, «%» | `m_BclAtomInputAdapt` | `Adaptation` | Как `Smoothing` у Best |
 | 6a | `DoScrollbarOption` 0..100, «%» | `m_BclAtomInputTurnDamp` | `Turn damping` | Добавлено на этапе 2 |
@@ -143,7 +143,7 @@ else if(InputsMode == BC_INPUTS_ATOM)
 	{"Dummy offset", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputDummyAmount, &g_Config.m_BclInputs},
 	{"Others offset", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputOthersAmount, &g_Config.m_BclInputs},
 	{"Atom input others", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputOthers, &g_Config.m_BclInputs},
-	{"Hook amount", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputHook, &g_Config.m_BclInputs},
+	{"Hook logic", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputHook, &g_Config.m_BclInputs},
 	{"Hook amount", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputHookAmount, &g_Config.m_BclInputs},
 	{"Adaptation", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputAdapt, &g_Config.m_BclInputs},
 	{"Interpolation", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputInterp, &g_Config.m_BclInputs},
@@ -152,9 +152,10 @@ else if(InputsMode == BC_INPUTS_ATOM)
 	{"State smoothing", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputSmooth, &g_Config.m_BclInputs},
 ```
 
-> Дублирующиеся подписи (`Prediction offset`, `Hook amount`) уже встречаются в
-> каталоге для Light/Best/Ancient — это нормально, поиск показывает все совпадения
-> с привязкой к разделу `Atom`.
+> Ранее чекбокс и слайдеры Light/Atom имели одинаковую подпись `Hook amount`;
+> исправлено в `e3282d8`: чекбокс — `Hook logic` (переводы ru/zh и поиск),
+> слайдер — `Hook amount`. Одинаковые слайдеры `Hook amount` остаются в
+> каталоге у разных режимов — это нормально.
 
 ## 4. Локализация
 
@@ -204,7 +205,7 @@ else if(InputsMode == BC_INPUTS_ATOM)
 - `Debug` — циклический чекбокс 0 → 1 → 2 → 0 (через локальный уровень и
   `% 3`, а не xor, чтобы 2 не превращалось в 3).
 - В `settings_search_catalog.inl` записи Atom: `Prediction offset`, `Others offset`,
-  `Atom input others`, `Hook amount` (две), `Adaptation`, `Turn damping`,
+  `Atom input others`, `Hook logic` (чекбокс), `Hook amount` (слайдер), `Adaptation`, `Turn damping`,
   `Frozen damping`, `State smoothing`, `Interpolation`, `Safety`, `Accel damping`, `Error feedback`,
   `Wait for preinput`, `HUD overlay`, `Debug`.
 - HUD-оверлей рисуется в `CAtomInput::OnRender` в координатах 300-height
@@ -214,7 +215,7 @@ else if(InputsMode == BC_INPUTS_ATOM)
   `atom_reset_stats`, `atom_dump` (CSV в `IStorage::TYPE_SAVE`).
 - Локализация: `data/bestclient-light/languages/russian.txt` и
   `simplified_chinese.txt` дополнены секциями `[BestClient Light]` для
-  `Prediction offset`, `Others offset`, `Hook amount`, `Wait for preinput`,
+  `Prediction offset`, `Others offset`, `Hook logic`, `Hook amount`, `Wait for preinput`,
   `Accel damping`, `Turn damping`, `Turn damping X`, `Frozen damping`, `State smoothing`,
   `Error feedback`,
   `Interpolation`, `Linear`, `Cubic`, `Smooth`, `Hermite`, `HUD overlay`,

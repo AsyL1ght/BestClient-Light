@@ -17,8 +17,9 @@ EMA) вызывался из нескольких мест за кадр для 
 - `m_aCachedStepMs[MAX_CLIENTS]`
 - `m_aCachedStamp[MAX_CLIENTS]`
 
-Ключ кэша: `ClientId`, `PredTick`, `TickMs(GameClient)` и `ConfigStamp()`
-(FNV-1a по `m_BclInputs`, всем `m_BclAtomInput*` и `m_ClDummy`). При несовпадении
+Ключ кэша: `ClientId`, `PredTick`, `TickMs(GameClient)` и `ConfigStamp(GameClient)`
+(FNV-1a по `m_BclInputs`, всем `m_BclAtomInput*`, `m_ClDummy`, `m_ClPredictDummy`
+и `m_ReceivedPreInput`; последние два добавлены в `e3282d8`). При несовпадении
 любого поля значение пересчитывается. Кэш сбрасывается в `OnReset()`.
 
 ## 2. Плавный Safety-возврат (fade) вместо жёсткого снэпа
