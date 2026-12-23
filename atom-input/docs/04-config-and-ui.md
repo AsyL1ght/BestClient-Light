@@ -15,7 +15,10 @@
 | `BclAtomInputAdapt` | `bcl_atom_input_adapt` | `100` | `0` | `100` | `CLIENT \| SAVE` | Сила адаптации, % (0 = фиксированный offset) |
 | `BclAtomInputInterp` | `bcl_atom_input_interp` | `3` | `1` | `3` | `CLIENT \| SAVE` | Интерполяция: 1 Linear, 2 Cubic, 3 Smooth |
 | `BclAtomInputSafe` | `bcl_atom_input_safe` | `1` | `0` | `1` | `CLIENT \| SAVE` | Защита от вылетов и резких смен состояния |
-| `BclAtomInputDebug` | `bcl_atom_input_debug` | `0` | `0` | `1` | `CLIENT \| SAVE` | Отладочный вывод состояния Atom |
+| `BclAtomInputAccel` | `bcl_atom_input_accel` | `60` | `0` | `100` | `CLIENT \| SAVE` | Сила гашения смещения при скачке скорости, % (0 = выкл) |
+| `BclAtomInputPreInput` | `bcl_atom_input_preinput` | `0` | `0` | `1` | `CLIENT \| SAVE` | Применять Atom к другим только после `m_ReceivedPreInput` |
+| `BclAtomInputDebug` | `bcl_atom_input_debug` | `0` | `0` | `2` | `CLIENT \| SAVE` | Debug: 0 выкл, 1 раз в секунду summary, 2 + события смены состояния |
+| `BclAtomInputHud` | `bcl_atom_input_hud` | `0` | `0` | `1` | `CLIENT \| SAVE` | Компактный HUD-оверлей Atom (слева сверху) |
 
 ### Замечания по значениям
 - `BclAtomInputAmount = 0` — режим формально выбран, но неактивен: `IsActive() == false`,
@@ -123,3 +126,23 @@ else if(InputsMode == BC_INPUTS_ATOM)
   (`config_presets.cpp`) без дополнительного кода.
 - Проверить, что сброс настроек («Reset to defaults») возвращает значения из таблицы
   выше, а не оставляет старые.
+
+## 6. Актуальное состояние UI (реализовано к 2026-12-24)
+
+- Блок Inputs → Atom содержит строки:
+  `Prediction offset`, `Others offset`, `Atom input others`,
+  `Wait for preinput`, `Hook amount` (чекбокс) + `Hook amount` (слайдер при hook),
+  `Accel damping`, `Adaptation`, `Interpolation` (лейбл + ряд кнопок),
+  `Safety`, `HUD overlay`, `Debug`.
+- `InputsFieldLines` для Atom = `13.0f` с hook / `12.0f` без hook.
+- `Debug` — циклический чекбокс 0 → 1 → 2 → 0 (через локальный уровень и
+  `% 3`, а не xor, чтобы 2 не превращалось в 3).
+- В `settings_search_catalog.inl` добавлены записи: `Accel damping`,
+  `Wait for preinput`, `HUD overlay` (плюс прежние записи Atom).
+- HUD-оверлей рисуется в `CAtomInput::OnRender` в координатах 300-height
+  (122×37 слева сверху): состояние, полоски target/smoothed, `OK/INVALID/CLAMP`,
+  `fade`, `accel`, `raw`; при debug > 0 — `inv %`, переходы, тик.
+- Консольные команды (`CAtomInput::OnConsoleInit`): `atom_status`,
+  `atom_reset_stats`, `atom_dump` (CSV в `IStorage::TYPE_SAVE`).
+- Локализация: новые ключи `Wait for preinput`, `Accel damping`, `HUD overlay`
+  идут через `BcLocalize(...)`; при необходимости добавить их в каталоги переводов.

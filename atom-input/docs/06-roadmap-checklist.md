@@ -10,7 +10,7 @@
 
 ## Фаза 1. Каркас и конфиг (0.5 дня)
 - [x] `BC_INPUTS_ATOM` в `src/engine/shared/config.h`
-- [x] 9 переменных `BclAtomInput*` в `config_variables_bestclient-light.h`
+- [x] Переменные `BclAtomInput*` в `config_variables_bestclient-light.h` (сейчас 13: Amount, Others, OthersAmount, Hook, HookAmount, Adapt, Interp, Safe, Accel, PreInput, Debug, Hud + enum; см. `04`)
 - [x] `atom_input.h` с объявлением класса и структур `CAtomProfile`
 - [x] `atom_input.cpp`: `IsActive`, `Amount`, `Others`, `TickMs`, `SelfTickOffset`,
       `OthersTickOffset`, `Input`, `OnReset`, `ResetActions`
@@ -18,12 +18,12 @@
 ## Фаза 2. Ядро алгоритма (2–3 дня)
 - [x] `IsHookClient` / `IsHookLinkedClient` / `IsFrozenClient` (адаптация Light)
 - [x] `LocalConn` (отдельный `OthersConn` не понадобился: профили только для self)
-- [x] `ComputeTargetMs` со всеми состояниями и множителями
-- [x] `StabilizedTicks`: EMA 0.70/0.35, сброс на первом тике, смена состояния
-- [x] Клэмп по доступному горизонту (`MaxTick` / `PredGameTick` / `m_ReceivedPreInput`)
+- [x] `ComputeTargetMs` со всеми состояниями и множителями (позже: accel damping + состояния для других)
+- [x] `StabilizedAmountMs`: EMA 0.70/0.35, сброс на первом тике, смена состояния; кэш на `(ClientId, PredTick, StepMs, ConfigStamp)` (`23d8ce5`)
+- [x] Клэмп по доступному горизонту (`MaxTick` / `PredGameTick` / `m_ReceivedPreInput`); для других опция `bcl_atom_input_preinput` (`e9debb4`)
 - [x] `SplitAmount`, `ApplyOffset` с переносом `Intra`
 - [x] `TryGetPredPos` с проверкой `m_aPredTick`
-- [x] `SamplePos` с `SafeGuard`: `RegularPos` при смене состояния, `MaxAdvance`
+- [x] `SamplePos` с `SafeGuard`: плавный `m_SafeFade` вместо снэпа (`23d8ce5`), анизотропный клэмп вдоль/поперёк скорости (`e9debb4`)
 - [x] `FastInputPos`, `ApplyToRenderedPos`
 - [x] `CheckNewInput` с `SnapTap`, sub-tick aiming, `m_HookAction/m_FireAction`
 - [x] Сборка Debug проходит после интеграции (`ninja: no work to do`, `DDNet.exe` собран)
@@ -70,11 +70,30 @@
 - [ ] Обновить эти документы по фактическим решениям
 - [ ] Оформить PR в свой форк (или upstream, если команда проекта одобрит)
 
-## Идеи на после v1
-- [ ] Учёт RTT/джиттера (сигнал `m_ReceivedPreInput` + статистика сети) для
-      автоматической поправки цели
-- [ ] Отдельные профили для `TURN` по горизонтали/вертикали (сейчас снижение
-      только при вертикальном доминировании)
+## Обновления v2 (сделано, `23d8ce5`) — см. `09-atom-v2-improvements.md`
+- [x] Кэш `StabilizedAmountMs` на предсказанный тик и клиент
+- [x] Плавный Safety-fade `1 → 0.5 → 0` вместо мгновенного `RegularPos`
+- [x] `bcl_atom_input_debug` 0..2: summary + `event:` при смене состояния/валидности/клампа
+- [x] Счётчики сессии: invalid, transitions, clamped, avg_smoothed, тики по состояниям
+
+## Этап 1 (сделано, `e9debb4` + фиксы) — см. `10-atom-stage1.md`
+- [x] Гашение по ускорению (`UpdateAccelFade`, `bcl_atom_input_accel`, по умолч. 60)
+- [x] Анизотропный клэмп вылета (параллельно/перпендикулярно `m_RegularPredicted.m_Vel`)
+- [x] Умные «другие»: `HOOK_LINKED` → hook amount, `FROZEN` → ×0.5·Adapt, EMA 0.50/0.30, сброс после 25 тиков/смены `OFF`
+- [x] `bcl_atom_input_preinput` — гейт `m_ReceivedPreInput` для других
+- [x] `bcl_atom_input_hud` + `CAtomInput::OnRender` (панель 122×37 в 300-height)
+- [x] Команды `atom_status`, `atom_reset_stats`, `atom_dump` (`atom_stats.csv`)
+- [x] UI: `Wait for preinput`, `Accel damping`, `HUD overlay`; Debug цикл 0→1→2; `InputsFieldLines` 13/12; поиск настроек
+- [x] Release-сборка и копирование в `D:\SteamLibrary\steamapps\common\best-client-light` (бэкап `DDNet.exe.bak-20261224-004138`)
+- [x] Исправлен Release-only `str_format` без аргументов → `str_copy` (`07f0997`)
+- [ ] Ручная проверка новых фич в игре (HUD, команды, accel, clamp, other states, preinput)
+
+## Идеи на после v1 / этапы 2–3 (не начаты)
+- [ ] Этап 2: Hermite/Catmull-Rom с `m_aPredVel` (сейчас интерполяция только по двум точкам)
+- [ ] Этап 2: отдельные цели для `turn`/`frozen`/`hook` вместо общей `Adaptation`
+- [ ] Этап 2: пресеты `Smooth / Balanced / Aggressive`, профиль dummy
+- [ ] Этап 3: замкнутый контур по ошибке предсказания (телеметрия уже есть: debug stats, HUD, `atom_dump`)
+- [ ] Учёт RTT/джиттера (сигнал `m_ReceivedPreInput` + статистика сети) для автоматической поправки цели
+- [ ] Отдельные профили для `TURN` по горизонтали/вертикали (сейчас снижение только при вертикальном доминировании)
 - [ ] Плавное включение hook-профиля с индивидуальной скоростью EMA
-- [ ] Визуализация смещения (стрелка/оверлей) при `bcl_atom_input_debug 1`
 - [ ] Автотест-сравнение режимов на записанной демке (метрики скачков/возвратов)

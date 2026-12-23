@@ -34,12 +34,48 @@ Azure и Ancient.
 | [docs/05-testing-and-validation.md](docs/05-testing-and-validation.md) | Матрица тестов, метрики, ручной чек-лист, диагностика, критерии выхода |
 | [docs/06-roadmap-checklist.md](docs/06-roadmap-checklist.md) | Дорожная карта и чек-лист задач по фазам |
 | [docs/07-build-environment.md](docs/07-build-environment.md) | Что установлено для сборки, где лежит клон клиента, как собирать и запускать |
+| [docs/08-implementation-progress.md](docs/08-implementation-progress.md) | Что уже реализовано в Atom (факт по коду) |
+| [docs/09-atom-v2-improvements.md](docs/09-atom-v2-improvements.md) | Улучшения v2: кэш на тик, плавный Safety-fade, Debug v2 (0/1/2) |
+| [docs/10-atom-stage1.md](docs/10-atom-stage1.md) | Этап 1: accel damping, анизотропный клэмп, умные «другие», HUD, команды `atom_*` |
 
 ## Рабочее окружение
 
 - Исходники клиента: `C:\Users\AsyL1ght\Documents\BestClient-Light` (ветка `feature/atom-input`, сабмодуль `ddnet-libs` инициализирован).
-- Собранный клиент: `C:\Users\AsyL1ght\Documents\BestClient-Light\build-debug\DDNet.exe` (Debug, MSVC, Ninja, Vulkan ON).
-- Скрипт сборки: `scripts/build-client.ps1`.
+- Debug-сборка: `C:\Users\AsyL1ght\Documents\BestClient-Light\build-debug\DDNet.exe` (MSVC, Ninja, Vulkan ON).
+- Release-сборка: `C:\Users\AsyL1ght\Documents\BestClient-Light\build-release\DDNet.exe`.
+- Установленная Release-копия: `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe` (бэкапы `DDNet.exe.bak-*` рядом).
+- Скрипт сборки: `scripts/build-client.ps1` (сам находит VS через `vswhere` и Vulkan SDK).
+- `BestClient-Light\atom-input\` — синхронизированная с этим репозиторием копия документации (коммитится в ветку клиента).
+
+## Текущее состояние (2026-12-24)
+
+Ветка `feature/atom-input` в `BestClient-Light` (последние коммиты сверху):
+
+| Коммит | Что сделано |
+|---|---|
+| `07f0997` | `fix(atom-input)`: `str_copy` вместо `str_format` без аргументов (иначе Release не собирался) |
+| `e9debb4` | Этап 1: accel damping, анизотропный клэмп, умные «другие», preinput-опция, HUD, команды `atom_*`, UI/поиск |
+| `23d8ce5` | v2: кэш расчёта на предсказанный тик, плавный Safety-fade, Debug 0/1/2 |
+| `4af7aaf` | фикс вёрстки блока Inputs (резерв строк под Safety/Debug) |
+| `8bfd464` | Базовая реализация Atom + интеграция + UI + документация в `atom-input/` |
+| `8553aac` | `synchronization.lib` для линковки Rust std 1.100 + MSVC |
+
+Актуальные настройки Atom в игре:
+- `bcl_atom_input_amount` (0..100 мс, 0 = выкл), `bcl_atom_input_others`,
+  `bcl_atom_input_others_amount`, `bcl_atom_input_hook`, `bcl_atom_input_hook_amount`,
+  `bcl_atom_input_adapt` (0..100%), `bcl_atom_input_accel` (0..100%, по умолч. 60),
+  `bcl_atom_input_interp` (1..3), `bcl_atom_input_safe`, `bcl_atom_input_preinput`,
+  `bcl_atom_input_hud`, `bcl_atom_input_debug` (0/1/2).
+- Команды: `atom_status`, `atom_reset_stats`, `atom_dump` (`atom_stats.csv` в save).
+- Пресет-сюрприз: `%APPDATA%\DDNet\atom_surprise.cfg` и копия в папке клиента D:.
+
+Что осталось:
+- In-game ручные тесты/регресс (см. `docs/05-testing-and-validation.md` и `docs/06`),
+  включая `fast_practice`, dummy, spectate, смену карты, `m_ReceivedPreInput=false`.
+- Модульные тесты, `.clang-tidy`; проверить вёрстку меню на разных масштабах UI.
+- Следующие этапы улучшений (не начаты): Hermite-интерполяция с `m_aPredVel`,
+  отдельные цели `turn/frozen/hook` вместо общей `Adapt`, пресеты/профиль dummy,
+  замкнутый контур по ошибке предсказания (телеметрия уже собирается debug/HUD).
 
 ## Кратко об архитектуре
 
@@ -68,6 +104,9 @@ Azure и Ancient.
 - [x] План тестирования и чек-лист
 - [x] Окружение сборки установлено, базовый клиент собран (Debug + Vulkan)
 - [x] Реализация в форке BestClient-Light (см. `docs/06-roadmap-checklist.md`)
-  - Реализованы ядро, интеграция, UI и локализация; Debug-сборка проходит.
-  - Осталось: in-game тесты/регресс и `.clang-tidy` — детали в
-    `docs/08-implementation-progress.md`
+  - Реализованы ядро, интеграция, UI и локализация; Debug и Release собираются.
+  - [x] Улучшения v2: кэш на тик, плавный Safety-fade, Debug 0/1/2 (`docs/09`)
+  - [x] Этап 1: accel damping, анизотропный клэмп, умные «другие», HUD, `atom_*` (`docs/10`)
+  - [x] Release скопирован в `D:\SteamLibrary\steamapps\common\best-client-light`
+  - Осталось: in-game тесты/регресс, модульные тесты, `.clang-tidy`, этапы 2–3
+    (`docs/06`, `docs/08`)

@@ -1,6 +1,48 @@
 # 08. Ход реализации Atom (рабочий журнал)
 
-Обновлено: 2026-12-15.
+Обновлено: 2026-12-24. Ниже журнал по датам: ранние записи (с 2026-12-15)
+оставлены как история; актуальные изменения — в разделе «Актуальное состояние».
+
+## Актуальное состояние (2026-12-24)
+
+Ветка `feature/atom-input` в `C:\Users\AsyL1ght\Documents\BestClient-Light`;
+последние коммиты:
+
+| Коммит | Содержание |
+|---|---|
+| `07f0997` | `str_copy` вместо `str_format` без аргументов (Release `static_assert`) |
+| `e9debb4` | Этап 1: `UpdateAccelFade`, анизотропный клэмп, умные «другие», `bcl_atom_input_preinput`, HUD (`OnRender`), команды `atom_*`, UI/поиск |
+| `23d8ce5` | v2: `m_aCachedAmountMs` на тик+конфиг, `m_SafeFade` вместо снэпа, Debug 0/1/2 |
+| `4af7aaf` | fix вёрстки: `InputsFieldLines` Atom 10/9 (сейчас 13/12 после этапа 1) |
+| `8bfd464` | базовая реализация Atom + интеграция + UI + docs в `atom-input/` |
+| `8553aac` | `CMakeLists.txt`: `synchronization.lib` для Rust std 1.100 + MSVC (без него падала линковка) |
+
+Конфиг (13 переменных): `bcl_atom_input_{amount, others, others_amount, hook,
+hook_amount, adapt, interp, safe, accel, preinput, debug, hud}`; из них
+`amount` (0..100 мс, 0=выкл), `accel` (0..100%, 60), `debug` (0..2), `hud` (0..1),
+`preinput` (0..1). Команды: `atom_status`, `atom_reset_stats`, `atom_dump` →
+`atom_stats.csv`. HUD — `CAtomInput::OnRender`, панель 122×37 в 300-height
+(только при `hud=1` и активном Atom; рисует состояние, полоски target/smoothed,
+`OK/INVALID/CLAMP`, fade, accel, raw; при debug>0 — `inv %`, transitions, tick).
+
+Сборка: `scripts/build-client.ps1` (`-Config Debug|Release`); обе проходят.
+Release лежит в `build-release\DDNet.exe` и скопирован в
+`D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe` (бэкап
+`DDNet.exe.bak-20261224-004138`). `clang-format --dry-run --Werror` по
+`atom_input.h/.cpp` и `menus_bestclient-light.cpp` проходит; `git diff --check`
+чистый. Прежние версии exe в D: — `DDNet.exe.bak-*` от 15/21/22/24 декабря.
+
+Осталось:
+- Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput), сценарии
+  `05-testing-and-validation.md`, регресс 9 режимов + Off, dummy/spectate/practice/
+  map change, вёрстка UI на разных масштабах, `.clang-tidy`, модульные тесты.
+- Этапы 2–3 (см. `06` и `10`): Hermite с `m_aPredVel`, отдельные цели
+  turn/frozen/hook, пресеты/dummy-профиль, замкнутый контур по ошибке.
+- Документация в `C:\Users\AsyL1ght\Documents\BestClient-Light\atom-input\`:
+  копия 01–08 там есть, 09–10 и обновления README/04/06/08 есть только в
+  `C:\Users\AsyL1ght\Documents\atom-input` (синхронизировать при необходимости).
+- Пользовательский пресет `atom_surprise.cfg` в `%APPDATA%\DDNet` и папке клиента
+  (значения 47/16/21 мс, debug 1, интерполяция smooth) — не менять без спроса.
 
 ## Итог
 
