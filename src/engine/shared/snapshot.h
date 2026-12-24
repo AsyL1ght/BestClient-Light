@@ -200,6 +200,7 @@ public:
 	CSnapshotItem *GetItem(int Index);
 	int GetItemSize(int Index) const;
 	int *GetItemData(int Index);
+	int NumItems() const { return m_NumItems; }
 	std::optional<int> FindItemIndexByKey(int Key);
 
 	int FinishIfNoDroppedItems(CSnapshotBuffer *pSnapData);

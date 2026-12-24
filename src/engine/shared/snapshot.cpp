@@ -514,6 +514,59 @@ int CSnapshotDelta::DebugDumpDelta(const void *pSrcData, int DataSize)
 	return 0;
 }
 
+// bestclient-light: open-addressing key -> item index map for UnpackDelta.
+// The number of items is bounded by CSnapshot::MAX_ITEMS and the table is
+// twice that size, so linear probing terminates with load <= 0.5.
+struct CSnapshotKeyIndex
+{
+	static constexpr int TABLE_SIZE = 2 * CSnapshot::MAX_ITEMS;
+
+	int m_aTable[TABLE_SIZE];
+	int m_aKeys[CSnapshot::MAX_ITEMS];
+	int m_Num;
+
+	void Init()
+	{
+		for(int &Index : m_aTable)
+			Index = -1;
+		m_Num = 0;
+	}
+
+	static unsigned Hash(int Key)
+	{
+		unsigned H = (unsigned)Key;
+		H ^= H >> 16;
+		H *= 0x7feb352du;
+		H ^= H >> 15;
+		return H;
+	}
+
+	void Insert(int Key)
+	{
+		dbg_assert(m_Num < CSnapshot::MAX_ITEMS, "snapshot key index overflow");
+		int Slot = Hash(Key) & (TABLE_SIZE - 1);
+		while(m_aTable[Slot] != -1)
+			Slot = (Slot + 1) & (TABLE_SIZE - 1);
+		m_aKeys[m_Num] = Key;
+		m_aTable[Slot] = m_Num;
+		m_Num++;
+	}
+
+	int Find(int Key) const
+	{
+		int Slot = Hash(Key) & (TABLE_SIZE - 1);
+		while(true)
+		{
+			const int Index = m_aTable[Slot];
+			if(Index == -1)
+				return -1;
+			if(m_aKeys[Index] == Key)
+				return Index;
+			Slot = (Slot + 1) & (TABLE_SIZE - 1);
+		}
+	}
+};
+
 int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshotBuffer *pTo, const void *pSrcData, int DataSize)
 {
 	CData *pDelta = (CData *)pSrcData;
@@ -522,6 +575,14 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshotBuffer *pTo, co
 
 	CSnapshotBuilder Builder;
 	Builder.Init();
+
+	// bestclient-light: hash indices instead of linear search per item
+	CSnapshotKeyIndex PastIndex;
+	PastIndex.Init();
+	for(int i = 0; i < pFrom->NumItems(); i++)
+		PastIndex.Insert(pFrom->GetItem(i)->Key());
+	CSnapshotKeyIndex NewIndex;
+	NewIndex.Init();
 
 	// unpack deleted stuff
 	int *pDeleted = pData;
@@ -553,6 +614,7 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshotBuffer *pTo, co
 			{
 				return -301;
 			}
+			NewIndex.Insert(Builder.GetItem(Builder.NumItems() - 1)->Key());
 		}
 	}
 
@@ -588,25 +650,29 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshotBuffer *pTo, co
 		const int Key = (Type << 16) | Id;
 
 		// create the item if needed
-		std::optional<int> ExistingIndex = Builder.FindItemIndexByKey(Key);
+		const int ExistingIndex = NewIndex.Find(Key);
 		int *pNewData;
-		if(ExistingIndex)
+		if(ExistingIndex != -1)
 		{
-			if(ItemSize != Builder.GetItemSize(ExistingIndex.value()))
+			if(ItemSize != Builder.GetItemSize(ExistingIndex))
 			{
 				return -206;
 			}
-			pNewData = Builder.GetItemData(ExistingIndex.value());
+			pNewData = Builder.GetItemData(ExistingIndex);
 		}
 		else
 		{
 			pNewData = (int *)Builder.NewItemRaw(Type, Id, ItemSize);
+			if(pNewData)
+			{
+				NewIndex.Insert(Builder.GetItem(Builder.NumItems() - 1)->Key());
+			}
 		}
 
 		if(!pNewData)
 			return -302;
 
-		const int FromIndex = pFrom->GetItemIndex(Key);
+		const int FromIndex = PastIndex.Find(Key);
 		if(FromIndex != -1)
 		{
 			if(pFrom->GetItemSize(FromIndex) != ItemSize)
