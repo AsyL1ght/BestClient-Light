@@ -138,3 +138,9 @@
 - [x] Debug+Release собраны, `git clang-format --diff HEAD` чистый; установлено в D: 07:00 (`44B27875…`, 7947264 B).
 - Новое правило: `*.bak-*` в D: не создавать (история в git); перед копированием проверять `Get-Process DDNet`.
 - [ ] Проверить `bcl_net_adaptive_margin 1` в бою и `bcl_net_stats`, сравнить с ручным `cl_prediction_margin`.
+
+## Обновление 2026-12-24 (B3, a98d3e2)
+
+- [x] B3: пул `CSnapshotStorage` (холдеры + буферы) — `a98d3e2`.
+- [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
+- [ ] Установить Release в D: после закрытия игры (на момент коммита был запущен `DDNet.exe` PID 20104); без бэкапов, сверить SHA256.

@@ -482,3 +482,11 @@ Release-сборка после правки пересобрана успешн
 - `bcl_net_stats`: добавлены `resend pkt/s`, `ping`, `prediction_margin` с пометкой `(adaptive)`.
 - UI: чекбокс «Adaptive margin» (ru «Адаптивный запас», zh «自适应边距»), каталог поиска, `InputsFooterLines` +1.
 - Сборка/установка: Debug+Release 06:5x; D: 07:00, SHA256 `44B2787504D44344972DB839EF485C9830E47A0C7E73BCEE89CD93A75447A5C8` (7947264 B), новые бэкапы не создавались.
+
+## B3. Пул CSnapshotStorage — реализовано (`a98d3e2`, 2026-12-24)
+
+- В `CSnapshotStorage::CHolder` добавлены `m_SnapCapacity`/`m_AltSnapCapacity`, в `CSnapshotStorage` — free-list `m_pFree`.
+- `Add()` берёт холдер из `m_pFree` (или malloc при пустом пуле) и переаллоцирует буфер только если его ёмкость меньше нужного размера; `mem_copy` остаётся.
+- `PurgeAll()`/`PurgeUntil()` не освобождают память, а возвращают холдеры в пул; `FreePool()` (вызывается из деструктора) освобождает все буферы и холдеры.
+- `AltDataSize == 0` оставляет буфер в холдере, `Get()` отдаёт `ppAltData = nullptr` как раньше.
+- Debug+Release собраны, форматирование чистое. Установка в D: отложена — на момент коммита запущен `DDNet.exe` (PID 20104).

@@ -209,3 +209,9 @@ DDNet отдельно, а продолжать улучшать upstream-фай
 - `6a5399f` (B2, сеть/пинг): адаптивный `PredictionMargin` — опция `bcl_net_adaptive_margin` (default `0` = как раньше). Учитывает пинг (`IGameClient::LocalLatency()`), его джиттер (EMA) и темп ресендов (`CNetConnection::m_NumResends`); margin = max(9, ping/4) + jitter*0.75 + min(resendRate*2,30), clamp 9..300, пересчёт раз в 500 мс (рост сразу, спад −1 мс). `cl_prediction_margin` и ввод не меняются. UI: «Adaptive margin» в Tools→Inputs (ru «Адаптивный запас», zh «自适应边距»). `bcl_net_stats` печатает resend pkt/s, ping и prediction_margin.
 - Установлено в D: 2026-12-24 07:00: `DDNet.exe` SHA256 `44B2787504D44344972DB839EF485C9830E47A0C7E73BCEE89CD93A75447A5C8` (7947264 B); `russian.txt`/`simplified_chinese.txt` синхронизированы.
 - Правило: бэкапы `*.bak-*` в D: больше не создаются (история в git); перед копированием Release проверять `Get-Process DDNet` и сверять SHA256.
+
+## Обновление 2026-12-24 (B3, a98d3e2)
+
+- `a98d3e2` (B3, сеть/CPU): `CSnapshotStorage` больше не делает `malloc/free` холдера и двух буферов на каждый снапшот — холдеры и буферы (`m_SnapCapacity`/`m_AltSnapCapacity`) переиспользуются через free-list `m_pFree`; ёмкость растёт только при увеличении размера; всё освобождается в `FreePool()` (деструктор). `PurgeAll()`/`PurgeUntil()` возвращают холдеры в пул; семантика `Get()` сохранена (`ppAltData` = nullptr при `AltDataSize == 0`).
+- Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
+- Установка в D: отложена: во время установки был запущен `DDNet.exe` (PID 20104). После закрытия игры скопировать `build-release\DDNet.exe` в D: (без бэкапов) и сверить SHA256.

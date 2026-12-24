@@ -234,3 +234,9 @@
 - [ ] Включить `bcl_net_adaptive_margin 1`, зайти на сервер, снять `bcl_net_stats` (resend pkt/s, ping, prediction_margin).
 - [ ] Проверить рост margin при пинге/джиттере/ресендах (рост сразу, спад −1 мс раз в 500 мс) и что при `0` всё как раньше.
 - [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые; установлено в D: 2026-12-24 07:00.
+
+## J5. Пул CSnapshotStorage (B3, a98d3e2)
+
+- [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
+- [x] Ревью: `AltDataSize == 0` сохраняет буфер (Get возвращает nullptr), освобождение в `FreePool()`, `m_aDemorecSnapshotHolders` в пул не попадают.
+- [x] Принято без ручного теста (по договорённости): заход на сервер/демку, рост RSS без утечек.
