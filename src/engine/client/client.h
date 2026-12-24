@@ -326,15 +326,21 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	void UpdateBclNetSnapStats(int Conn, int GameTick, int CompBytes, int RawBytes, int DeltaBytes);
 
 	// bestclient-light: adaptive network prediction margin (bcl_net_adaptive_margin)
+	// tracked per connection (main/dummy), adjusted for the active one
+	struct CNetAdaptiveMarginState
+	{
+		int m_Margin = -1;
+		int m_LastPing = -1;
+		float m_Jitter = 0.0f;
+		uint64_t m_PrevResends = 0;
+		float m_ResendCount = 0.0f;
+		float m_ResendRate = 0.0f;
+		std::chrono::nanoseconds m_LastResendWindow = std::chrono::nanoseconds(0);
+		std::chrono::nanoseconds m_LastAdjust = std::chrono::nanoseconds(0);
+		void Reset() { *this = CNetAdaptiveMarginState(); }
+	};
+	CNetAdaptiveMarginState m_aNetAdaptive[NUM_DUMMIES];
 	void UpdateAdaptiveMargin();
-	int m_NetAdaptiveMargin = -1;
-	int m_NetAdaptiveLastPing = -1;
-	float m_NetAdaptiveJitter = 0.0f;
-	uint64_t m_NetAdaptivePrevResends = 0;
-	float m_NetAdaptiveResendCount = 0.0f;
-	float m_NetAdaptiveResendRate = 0.0f;
-	std::chrono::nanoseconds m_NetAdaptiveLastResendWindow = std::chrono::nanoseconds(0);
-	std::chrono::nanoseconds m_NetAdaptiveLastAdjust = std::chrono::nanoseconds(0);
 
 	// For DummyName function
 	char m_aAutomaticDummyName[MAX_NAME_LENGTH];

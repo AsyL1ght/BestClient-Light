@@ -598,15 +598,8 @@ void CClient::OnEnterGame(bool Dummy)
 	m_aPredIntraTick[Dummy] = 0.0f;
 	m_aGameTime[Dummy].Init(0);
 	m_PredictedTime.Init(0);
-	// bestclient-light: reset adaptive network margin
-	m_NetAdaptiveMargin = -1;
-	m_NetAdaptiveLastPing = -1;
-	m_NetAdaptiveJitter = 0.0f;
-	m_NetAdaptivePrevResends = 0;
-	m_NetAdaptiveResendCount = 0.0f;
-	m_NetAdaptiveResendRate = 0.0f;
-	m_NetAdaptiveLastResendWindow = std::chrono::nanoseconds(0);
-	m_NetAdaptiveLastAdjust = std::chrono::nanoseconds(0);
+	// bestclient-light: reset adaptive network margin for this connection
+	m_aNetAdaptive[Dummy].Reset();
 
 	if(!Dummy)
 	{
@@ -4003,7 +3996,7 @@ void CClient::Con_BclNetStats(IConsole::IResult *pResult, void *pUserData)
 	const uint64_t NewResends = Resends >= pSelf->m_BclNetStatsPrevResends ? Resends - pSelf->m_BclNetStatsPrevResends : Resends;
 	const uint64_t Dropped = pSelf->m_aNetClient[g_Config.m_ClDummy].ResendDropCount();
 	const uint64_t NewDropped = Dropped >= pSelf->m_BclNetStatsPrevDropped ? Dropped - pSelf->m_BclNetStatsPrevDropped : Dropped;
-	const int Ping = pSelf->m_NetAdaptiveLastPing;
+	const int Ping = pSelf->m_aNetAdaptive[g_Config.m_ClDummy].m_LastPing;
 	if(Secs > 0.001)
 		str_format(aBuf, sizeof(aBuf), "send=%" PRIu64 " pkt/s %" PRIu64 " B/s | recv=%" PRIu64 " pkt/s %" PRIu64 " B/s | resend=%" PRIu64 " pkt/s | dropped=%" PRIu64 " pkt/s | ping=%d ms | prediction_margin=%d ms%s", (uint64_t)(SentPackets / Secs), (uint64_t)(SentBytes / Secs), (uint64_t)(RecvPackets / Secs), (uint64_t)(RecvBytes / Secs), (uint64_t)(NewResends / Secs), (uint64_t)(NewDropped / Secs), Ping, pSelf->PredictionMargin(), g_Config.m_BclNetAdaptiveMargin ? " (adaptive)" : "");
 	else
@@ -5846,85 +5839,84 @@ int CClient::PredictionMargin() const
 {
 	const int Base = m_ServerCapabilities.m_SyncWeaponInput ? g_Config.m_ClPredictionMargin : 10;
 	// bestclient-light: adaptive network margin (opt-in, default off = unchanged)
-	if(g_Config.m_BclNetAdaptiveMargin && m_NetAdaptiveMargin >= 0)
-		return std::clamp(m_NetAdaptiveMargin, 9, 300);
+	const CNetAdaptiveMarginState &Adaptive = m_aNetAdaptive[g_Config.m_ClDummy];
+	if(g_Config.m_BclNetAdaptiveMargin && Adaptive.m_Margin >= 0)
+		return std::clamp(Adaptive.m_Margin, 9, 300);
 	return Base;
 }
 
-// bestclient-light: adapt prediction margin to server-reported latency, its
-// jitter and the resend rate. Only active when bcl_net_adaptive_margin is set.
+// bestclient-light: adapt the prediction margin of the active connection to
+// server-reported latency, its jitter and the resend rate. Only active when
+// bcl_net_adaptive_margin is set. The margin is kept in a small dead band so
+// it does not oscillate around a step boundary.
 void CClient::UpdateAdaptiveMargin()
 {
 	if(!g_Config.m_BclNetAdaptiveMargin || State() != IClient::STATE_ONLINE)
 	{
-		m_NetAdaptiveMargin = -1;
-		m_NetAdaptiveLastPing = -1;
-		m_NetAdaptiveJitter = 0.0f;
-		m_NetAdaptivePrevResends = 0;
-		m_NetAdaptiveResendCount = 0.0f;
-		m_NetAdaptiveResendRate = 0.0f;
-		m_NetAdaptiveLastResendWindow = std::chrono::nanoseconds(0);
-		m_NetAdaptiveLastAdjust = std::chrono::nanoseconds(0);
+		for(auto &Adaptive : m_aNetAdaptive)
+			Adaptive.Reset();
 		return;
 	}
 
 	const int Conn = g_Config.m_ClDummy;
+	CNetAdaptiveMarginState &Adaptive = m_aNetAdaptive[Conn];
 	const std::chrono::nanoseconds Now = time_get_nanoseconds();
 	constexpr std::chrono::nanoseconds Sec = std::chrono::seconds(1);
 	constexpr std::chrono::nanoseconds AdjustInterval = std::chrono::milliseconds(500);
 	constexpr int MinMargin = 9;
 	constexpr int MaxMargin = 300;
+	constexpr int Hysteresis = 2;
 
 	const uint64_t Resends = m_aNetClient[Conn].ResendCount();
-	if(m_NetAdaptiveLastResendWindow.count() == 0 || Resends < m_NetAdaptivePrevResends)
+	if(Adaptive.m_LastResendWindow.count() == 0 || Resends < Adaptive.m_PrevResends)
 	{
-		m_NetAdaptivePrevResends = Resends;
-		m_NetAdaptiveResendCount = 0.0f;
-		m_NetAdaptiveLastResendWindow = Now;
+		Adaptive.m_PrevResends = Resends;
+		Adaptive.m_ResendCount = 0.0f;
+		Adaptive.m_LastResendWindow = Now;
 	}
 	else
 	{
-		m_NetAdaptiveResendCount += (float)(Resends - m_NetAdaptivePrevResends);
-		m_NetAdaptivePrevResends = Resends;
+		Adaptive.m_ResendCount += (float)(Resends - Adaptive.m_PrevResends);
+		Adaptive.m_PrevResends = Resends;
 	}
-	if(Now - m_NetAdaptiveLastResendWindow >= Sec)
+	if(Now - Adaptive.m_LastResendWindow >= Sec)
 	{
-		const float Seconds = std::chrono::duration<float>(Now - m_NetAdaptiveLastResendWindow).count();
-		const float Rate = Seconds > 0.0f ? m_NetAdaptiveResendCount / Seconds : 0.0f;
-		m_NetAdaptiveResendRate = m_NetAdaptiveResendRate * 0.5f + Rate * 0.5f;
-		m_NetAdaptiveResendCount = 0.0f;
-		m_NetAdaptiveLastResendWindow = Now;
+		const float Seconds = std::chrono::duration<float>(Now - Adaptive.m_LastResendWindow).count();
+		const float Rate = Seconds > 0.0f ? Adaptive.m_ResendCount / Seconds : 0.0f;
+		Adaptive.m_ResendRate = Adaptive.m_ResendRate * 0.5f + Rate * 0.5f;
+		Adaptive.m_ResendCount = 0.0f;
+		Adaptive.m_LastResendWindow = Now;
 	}
 
 	const int Ping = GameClient()->LocalLatency();
 	if(Ping >= 0)
 	{
-		if(m_NetAdaptiveLastPing >= 0)
+		if(Adaptive.m_LastPing >= 0)
 		{
-			const int Diff = Ping >= m_NetAdaptiveLastPing ? Ping - m_NetAdaptiveLastPing : m_NetAdaptiveLastPing - Ping;
-			m_NetAdaptiveJitter = m_NetAdaptiveJitter * 0.8f + (float)Diff * 0.2f;
+			const int Diff = Ping >= Adaptive.m_LastPing ? Ping - Adaptive.m_LastPing : Adaptive.m_LastPing - Ping;
+			Adaptive.m_Jitter = Adaptive.m_Jitter * 0.8f + (float)Diff * 0.2f;
 		}
-		m_NetAdaptiveLastPing = Ping;
+		Adaptive.m_LastPing = Ping;
 	}
 
-	if(m_NetAdaptiveLastAdjust.count() == 0)
-		m_NetAdaptiveLastAdjust = Now;
+	if(Adaptive.m_LastAdjust.count() == 0)
+		Adaptive.m_LastAdjust = Now;
 
-	if(Now - m_NetAdaptiveLastAdjust >= AdjustInterval)
+	if(Now - Adaptive.m_LastAdjust >= AdjustInterval)
 	{
-		m_NetAdaptiveLastAdjust = Now;
+		Adaptive.m_LastAdjust = Now;
 
-		const int EffectivePing = Ping >= 0 ? Ping : (m_NetAdaptiveLastPing >= 0 ? m_NetAdaptiveLastPing : 0);
+		const int EffectivePing = Ping >= 0 ? Ping : (Adaptive.m_LastPing >= 0 ? Adaptive.m_LastPing : 0);
 		const int PingMargin = EffectivePing / 4;
-		const int JitterMargin = (int)(m_NetAdaptiveJitter * 0.75f);
-		const int ResendMargin = (int)std::min(m_NetAdaptiveResendRate * 2.0f, 30.0f);
+		const int JitterMargin = (int)(Adaptive.m_Jitter * 0.75f);
+		const int ResendMargin = (int)std::min(Adaptive.m_ResendRate * 2.0f, 30.0f);
 		int Target = std::max(MinMargin, PingMargin) + JitterMargin + ResendMargin;
 		Target = std::clamp(Target, MinMargin, MaxMargin);
 
-		if(m_NetAdaptiveMargin < 0 || Target > m_NetAdaptiveMargin)
-			m_NetAdaptiveMargin = Target; // rise immediately
-		else
-			m_NetAdaptiveMargin = std::max(Target, m_NetAdaptiveMargin - 1); // fall slowly
+		if(Adaptive.m_Margin < 0 || Target > Adaptive.m_Margin + Hysteresis)
+			Adaptive.m_Margin = Target; // rise immediately
+		else if(Target < Adaptive.m_Margin - Hysteresis)
+			Adaptive.m_Margin = std::max(Target, Adaptive.m_Margin - 1); // fall slowly
 	}
 }
 
