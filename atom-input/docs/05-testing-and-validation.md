@@ -259,7 +259,13 @@
 - [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
 - [x] Слоты `m_aNetAdaptive[NUM_DUMMIES]` для main/dummy, сброс при `OnEnterGame(Dummy)` и при выключенной опции/не ONLINE; `PredictionMargin()` и `Con_BclNetStats` Ping берут активный слот `g_Config.m_ClDummy`.
 - [x] Гистерезис ±2 мс: рост до `Target` сразу (если `Margin<0` или `Target > Margin+2`), спад на 1 мс за шаг (если `Target < Margin-2`), в зоне ±2 не меняется; `bcl_auto_margin` не затронут.
-- [x] B7–B13 установлены в D: 2026-12-24 при закрытой игре, без бэкапов: SHA256 `86995C93E3D1B1690F073DAE4A5D0F4DC0C145FFFEA2947A387AC199A519DF77`, 7 950 848 Б; `*.bak-*` в D: 0.
+- [x] B7–B13 установлены в D: 2026-12-24 при закрытой игре, без бэкапов: SHA256 `86995C93E3D1B1690F073DAE4A5D0F4DC0C145FFFEA2947A387AC199A519DF77`, 7 950 848 Б (затем заменено на B12b).
+
+## B12b. Исправление метрик `bcl_net_stats 1` (`487bd04`, 2026-12-24)
+
+- [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
+- [x] Принято без ручного теста: первый `bcl_net_stats 1` печатает корректный темп с момента `OnEnterGame`/прошлого вызова (не делит накопленные снапшоты на время с прошлой команды); `skipped` — пропущенные снапшоты сверх шага 2 тика; `late` — интервал прихода > 1.5× ожидаемого времени `Diff` тиков; `prev`-статистика и время обновляются при каждом `bcl_net_stats`.
+- [x] Установлено в D: 2026-12-24 при закрытой игре, без бэкапов: SHA256 `B7A092AAD149AF81B7BE6AFA88F073EE0BB11EBC30247D09CA51EB3B19C75647`, 7 950 848 Б; `*.bak-*` в D: 0.
 
 ## B12 (cee7913)
 
