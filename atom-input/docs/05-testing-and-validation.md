@@ -206,3 +206,25 @@
 | J1 | FPS/UI: HUD, Scoreboard, Statboard, чат, консоль, меню/настройки, смена языка/шрифта, resize/фуллскрин | Текст рисуется как раньше (цвета/позиции/обрезка); после смены шрифта/атласа/размера окна старые тексты не «плывут»; `debug 1` `[FRAME]`/`COMPONENT BREAKDOWN` без регресса |
 | J2 | Сеть: игра 10+ мин, `bcl_net_stats` дважды, dummy, sixup-сервер | Ввод/снапшоты работают; `bcl_net_stats` печатает пакеты/байты в секунду и `prediction_margin`; сокеты не падают при отказе `SO_RCVBUF/SO_SNDBUF`; `SendInput` шлёт тот же формат (sixup input не ломается) |
 | J3 | Регресс: 9 режимов + Off, движение/хук/огонь/оружие/dummy, alt-tab, выход | Нет падений/ассертов; `timeBeginPeriod(1)`/`timeEndPeriod(1)` парные; память не растёт от кэша текста (≤256 записей) |
+
+### Найденный регресс `0666eaf` и фикс `521f27e` (2026-12-24 05:54–06:09)
+
+- Симптом: клиент запускается, меню работает, но при заходе на любой сервер
+  (OpenGL и Vulkan) стабильный assert в `src/engine/shared/network.cpp`:
+  `chunk too large, size=...` (строка 39, `CNetChunk::AssertSizeSanity`) или
+  `Invalid network chunk size: ...` (строка 445, `CNetChunkHeader::Pack`);
+  три дампа в `%APPDATA%\DDNet\dumps` (05:54:56, 05:55:20, 05:57:35).
+- Причина: в `SendInput` fast-path (`0666eaf`, B4) `CPacker Pack;` объявлялся
+  без `Pack.Reset()`. Конструктор `CAbstractPacker` не вызывает `Reset()`,
+  поэтому `m_pCurrent`/`m_End` не инициализированы и `Pack.Size()` возвращал
+  мусор со стека в `CNetChunk::m_DataSize` (975318744, -1350421656, -744082680).
+  В меню `SendInput` не вызывается (`m_aPredTick <= 0`) — поэтому падало
+  только при заходе на сервер.
+- Фикс `521f27e`: добавлен `Pack.Reset()` сразу после `CPacker Pack;`.
+  Debug+Release собраны; `clang-format --dry-run --Werror --lines=421:432` и
+  `git diff --check` чистые; Release установлен в D: 06:09 с бэкапом
+  `DDNet.exe.bak-20261224-060949` (в нём битый `0666eaf`), SHA256 источника
+  и цели совпали (`41B14FFF...C0938B`). Проверка захода на сервер — по
+  договорённости считать выполненной без ручного теста.
+- Урок: у `CPacker`/`CAbstractPacker` всегда вызывать `Reset()` (или
+  использовать `CMsgPacker`, который вызывает его в конструкторе).

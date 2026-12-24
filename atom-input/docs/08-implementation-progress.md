@@ -10,6 +10,7 @@
 
 | Коммит | Содержание |
 |---|---|
+| `521f27e` | Hotfix `0666eaf`: в `SendInput` fast-path добавлен `Pack.Reset()` — `CAbstractPacker` не вызывает `Reset()` в конструкторе, поэтому `CPacker Pack;` без сброса давал мусорный `Pack.Size()` → `CNetChunk::m_DataSize` и assert `network.cpp(39)` `chunk too large` / `network.cpp(445)` `Invalid network chunk size` при заходе на любой сервер (в меню `SendInput` не вызывается). Debug+Release собраны; Release установлен в D: 06:09 (бэкап `DDNet.exe.bak-20261224-060949` = битый `0666eaf`) |
 | `0666eaf` | Оптимизации FPS/сети (см. раздел «План оптимизаций»): кэш легаси-текста `ITextRender::Text()` (`text.cpp`, `TEXT_CACHE_SIZE=256`, ключ текст+позиция+размер+флаги+пресет+цвет+версия атласа, сброс на resize/atlas/shutdown), scratch-векторы в `render_layer.cpp`/`players.cpp`, `SO_RCVBUF/SO_SNDBUF` в `net_udp_create` (1 МБ → fallback), persistent snapshot-буферы в `CClient` (вместо ~320 КБ стека на снапшот), `SendInput` одним `CPacker` без `CMsgPacker`/`RepackMsg`, `timeBeginPeriod(1)` в `CClient::Run`, команда `bcl_net_stats` |
 | `ff21b6c` | `BclPrediction::Slot()` в `ancient_input.cpp`, `azure_input.cpp`, `cloud_input.cpp`, `light_input.cpp`, `tclient/trails.cpp`; чистка `Slot((X))` → `Slot(X)` |
 | `98bc307` | `BclPrediction::RING_SIZE=200`/`Slot(Tick)` в `gameclient.h`; все `% 200` колец предсказания/`m_aPreInputs` заменены в `gameclient.cpp`, `atom_input.cpp`, `fast_practice.cpp`; `SendInput`: `PrepareInputForSend` вызывается in-place над слотом `m_aInputs`, временный `aSendData` и два `mem_copy` удалены |
@@ -139,8 +140,18 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   `23CB60AD...EBCAF99B`), SHA256 источника и цели совпали
   (`0146EA35...6589A24D`), длина 7939584; переводы не менялись.
 - `ff21b6c` собран в `build-release\DDNet.exe` (7939584, SHA256
-  `F39AC4B4...0E79B011`), в D: **ещё не скопирован** — игра запущена при
-  сборке (PID 25380); скопировать при закрытой игре с бэкапом и сверкой SHA256.
+  `F39AC4B4...0E79B011`), в D: не копировался отдельно — вошёл в `0666eaf`.
+- `0666eaf` **скопирован 2026-12-24 05:53**, когда игра была закрыта:
+  бэкап `DDNet.exe.bak-20261224-055305` (в нём `98bc307`, 7939584, SHA256
+  `0146EA35...6589A24D`), SHA256 источника и цели совпали
+  (`155180F5...F16DE0BB`), длина 7945728; переводы не менялись. При заходе
+  на любой сервер выявился вылет (assert `network.cpp` `chunk too large` /
+  `Invalid network chunk size`) — причина: `CPacker Pack;` в `SendInput`
+  без `Pack.Reset()`; исправлено в `521f27e`.
+- `521f27e` **скопирован 2026-12-24 06:09**, игра была закрыта:
+  бэкап `DDNet.exe.bak-20261224-060949` (в нём битый `0666eaf`, 7945728,
+  SHA256 `155180F5...F16DE0BB`), SHA256 источника и цели совпали
+  (`41B14FFF...C0938B`), длина 7945728; переводы не менялись.
 
 Осталось:
 - Ручные игровые тесты (HUD/команды/accel/clamp/умные others/preinput,
@@ -237,6 +248,12 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
 - Проверено: A3 в основном уже есть (`OptimizerAllowRenderPos` в
   players/trails/items/mod, FPS-fog-кулл в `maplayers.cpp` и `render_layer.cpp`);
   A4: `vkCmdBindPipeline` уже кэширует последний pipeline.
+- Установлено: `0666eaf` скопирован в D: 2026-12-24 05:53 при закрытой игре
+  (бэкап `DDNet.exe.bak-20261224-055305` = `98bc307`, SHA256 совпали;
+  переводы не менялись). Обнаружен вылет при заходе на сервер
+  (`SendInput` fast-path без `Pack.Reset()` → мусорный `CNetChunk::m_DataSize`)
+  → hotfix `521f27e` собран (Debug+Release) и установлен в D: 06:09
+  (бэкап `DDNet.exe.bak-20261224-060949` = битый `0666eaf`).
 
 Осталось: **B2** адаптивный `PredictionMargin` (опция default 0), **A4**
 `present=-1000001004`/`OUT_OF_DATE` и staging по кадру, **A5** `OnPredict`,
@@ -341,7 +358,7 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   ослаблять отправку input в ущерб корректности, автоматизацию/аимбот/автохук.
 
 ### Порядок работ и проверка
-1. Установить `ff21b6c` в D: (когда игра закрыта, с бэкапом и SHA256).
+1. [x] Установить `ff21b6c` в D: (выполнено вместе с `0666eaf` 2026-12-24 05:53, бэкап `DDNet.exe.bak-20261224-055305`, SHA256 совпали; затем hotfix `521f27e` установлен 06:09, бэкап `DDNet.exe.bak-20261224-060949`).
 2. Измерения (0) → A1 → A2 → A3 → B1 → B2 → B3 → B4 → B5 → A4 → A5 → A6.
 3. Каждый шаг: Debug+Release собираются; `clang-format --dry-run --Werror` для
    `atom_input.h/.cpp`, `menus_bestclient-light.cpp`; `git diff --check`;

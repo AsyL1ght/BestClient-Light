@@ -123,13 +123,16 @@ DDNet отдельно, а продолжать улучшать upstream-фай
   `Get-Process DDNet`. Если игра запущена — exe заблокирован, оставить сборку
   в `build-release\DDNet.exe` и сообщить пользователю.
 - Текущее состояние `D:\SteamLibrary\steamapps\common\best-client-light`
-  (обновлено 2026-12-24 03:50, игра была закрыта): `DDNet.exe` = `98bc307`
-  (кольца предсказания `BclPrediction`, `SendInput` без temp-копии, длина 7939584,
-  SHA256 `0146EA357097DE8A121EB2F57CD09ECEA2F6DA2289E7DA262B1BBEA86589A24D`,
+  (обновлено 2026-12-24 06:09, игра была закрыта): `DDNet.exe` = `0666eaf` +
+  фикс `521f27e` (`SendInput` fast-path: `Pack.Reset()`; длина 7945728,
+  SHA256 `41B14FFFA1C4A09C2B969A08EE040E110F8AB97AE9DA3AA90F6487F772C0938B`,
   SHA256 источника и цели совпали). Бэкап перед заменой —
-  `DDNet.exe.bak-20261224-035006` (в нём `a143d08`, 7939584, SHA256
-  `23CB60AD…EBCAF99B`); прежние бэкапы: `…bak-20261224-034322` (в нём
-  `e3282d8`), `…bak-20261224-032111` (в нём `a8401db`), `…bak-20261224-030352`
+  `DDNet.exe.bak-20261224-060949` (в нём `0666eaf` без фикса — вылетал при
+  заходе на сервер, 7945728, SHA256
+  `155180F5BF71F5A2212273BA981D6F2268BAF6553873333E52269906F16DE0BB`);
+  прежние бэкапы: `…bak-20261224-055305` (в нём `98bc307`), `…bak-20261224-035006`
+  (в нём `a143d08`), `…bak-20261224-034322`
+  (в нём `e3282d8`), `…bak-20261224-032111` (в нём `a8401db`), `…bak-20261224-030352`
   (в нём `c4fbf20`), `…bak-20261224-021156` (перед этапом 5),
   `…bak-20261224-015736` (перед этапом 4), `…bak-20261224-014204` (перед
   этапом 3), `…bak-20261224-013104` (перед этапом 2), `…bak-20261224-004138`
@@ -193,8 +196,9 @@ DDNet отдельно, а продолжать улучшать upstream-фай
   - [x] `e3282d8`: O(1) `GetInput` + lookup, `INPUT_RING_SIZE`, статистика Atom при `debug 0` (до `a143d08` считалась только при `debug > 0`), `ConfigStamp` (`ClPredictDummy`/`ReceivedPreInput`), подписи `Hook logic` (UI/поиск/ru/zh); Debug+Release собраны; Release скопирован в D: 2026-12-24 03:21 при закрытой игре (`DDNet.exe.bak-20261224-032111`, переводы `*.bak-20261224-032111`, SHA256 совпали)
   - [x] `a143d08`: статус/телеметрия Atom без `debug`/feedback; Debug+Release собраны; Release скопирован в D: 2026-12-24 03:43 при закрытой игре (`DDNet.exe.bak-20261224-034322`, SHA256 совпали; переводы не менялись)
   - [x] `98bc307`: `BclPrediction::RING_SIZE`/`Slot`, `SendInput` без temp-копии; Debug+Release собраны; Release скопирован в D: 2026-12-24 03:50 при закрытой игре (`DDNet.exe.bak-20261224-035006`, SHA256 совпали; переводы не менялись)
-  - [ ] `ff21b6c`: единообразные `BclPrediction::Slot()` в ancient/azure/cloud/light/trails; Debug+Release собраны; Release в D: НЕ скопирован (входит в `0666eaf`)
-  - [x] `0666eaf`: оптимизации FPS/сети — кэш легаси-текста (`text.cpp`, 256 записей), scratch-векторы `render_layer.cpp`/`players.cpp`, `SO_RCVBUF/SO_SNDBUF` (`net.cpp`), persistent snapshot-буферы (`client.h/cpp`), `SendInput` одним `CPacker`, `timeBeginPeriod(1)`, команда `bcl_net_stats`; Debug+Release собраны, `clang-format`/`git diff --check` чистые; Release в D: **НЕ скопирован** (игра запущена PID 22356; `build-release\DDNet.exe` 7945728, SHA256 `155180F5…F16DE0BB`)
+  - [x] `ff21b6c`: единообразные `BclPrediction::Slot()` в ancient/azure/cloud/light/trails; Debug+Release собраны; Release скопирован в D: в составе `0666eaf` (2026-12-24 05:53)
+  - [x] `0666eaf`: оптимизации FPS/сети — кэш легаси-текста (`text.cpp`, 256 записей), scratch-векторы `render_layer.cpp`/`players.cpp`, `SO_RCVBUF/SO_SNDBUF` (`net.cpp`), persistent snapshot-буферы (`client.h/cpp`), `SendInput` одним `CPacker`, `timeBeginPeriod(1)`, команда `bcl_net_stats`; Debug+Release собраны, `clang-format`/`git diff --check` чистые; Release скопирован в D: 2026-12-24 05:53 (бэкап `DDNet.exe.bak-20261224-055305`, SHA256 совпали; `build-release\DDNet.exe` 7945728, SHA256 `155180F5…F16DE0BB`)
+  - [x] `521f27e`: hotfix вылета при заходе на сервер — в `SendInput` fast-path добавлен `Pack.Reset()` (`CAbstractPacker` не вызывает `Reset()` в конструкторе, `Pack.Size()` давал мусор → assert `network.cpp` `chunk too large` / `Invalid network chunk size`); Debug+Release собраны; Release скопирован в D: 2026-12-24 06:09 при закрытой игре (бэкап `DDNet.exe.bak-20261224-060949` = битый `0666eaf`, SHA256 совпали; `build-release\DDNet.exe` 7945728, SHA256 `41B14FFF…C0938B`)
   - [ ] Ручные проверки `F1–F4`, `G1–G5`, `H1–H2`, `I1`, `J1–J3` (пользователь: считать работающими без ручного теста)
   - [ ] Следующее: остаток плана оптимизаций — B2 адаптивный `PredictionMargin` (опция default 0), A4 Vulkan `present=-1000001004`/staging, A5 `OnPredict`, A6 по профилю (`docs/08`, раздел «План оптимизаций FPS и сети»); отдельный клон официального DDNet не нужен (удалён)
   - Осталось: in-game тесты/регресс (B/C/D/E/F), модульные тесты, `.clang-tidy`, автотест
