@@ -37,6 +37,10 @@
 #include <windows.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
+// bestclient-light: from mswsock.h, which cannot be included before winsock2.h
+#ifndef SIO_UDP_CONNRESET
+#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+#endif
 #else
 #error NOT IMPLEMENTED
 #endif
@@ -926,6 +930,14 @@ static void net_udp_tune_buffers(int Socket)
 		if(setsockopt(Socket, SOL_SOCKET, SO_SNDBUF, (const char *)&Size, sizeof(Size)) == 0)
 			break;
 	}
+#if defined(CONF_FAMILY_WINDOWS)
+	// bestclient-light: don't report ICMP port unreachable as WSAECONNRESET
+	// on UDP sockets (avoids spurious recvfrom errors when a server restarts).
+	// Best-effort, the socket is usable either way.
+	BOOL NewBehavior = FALSE;
+	DWORD BytesReturned = 0;
+	WSAIoctl(Socket, SIO_UDP_CONNRESET, &NewBehavior, sizeof(NewBehavior), nullptr, 0, &BytesReturned, nullptr, nullptr);
+#endif
 }
 
 NETSOCKET net_udp_create(NETADDR bindaddr)
