@@ -221,3 +221,9 @@ DDNet отдельно, а продолжать улучшать upstream-фай
 - `0b05df5` (A6, per-frame аллокации): `CNamePlates::RenderNamePlatePreview` больше не создаёт локальный `CNamePlate` с `std::vector<std::unique_ptr<...>>` из ~13 частей каждый кадр — в `CNamePlatesData` добавлены постоянные `m_aPreviewNamePlates[2]`, обновляемые через `Update()` (кэш текста по `UpdateNeeded`), сбрасываются в `ResetNamePlates()`. Убраны per-frame `make_unique`/`new`/`delete` в меню внешнего вида.
 - Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
 - Установка в D: по-прежнему ждёт закрытия игры (`DDNet.exe` PID 20104 запущен); после закрытия скопировать `build-release\DDNet.exe` (включает B3 `a98d3e2` + A6 `0b05df5`) поверх D: без бэкапов и сверить SHA256.
+
+## Установка 2026-12-24 (B3 `a98d3e2` + A6 `0b05df5`)
+
+- Игра была закрыта; `build-release\DDNet.exe` скопирован в `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe` без бэкапов.
+- SHA256 `AA8132B3CA02EF693A1F21EC5BACA35519BE61F09EB3A592AD24BD8AFCFD5820`, размер 7946752 Б (источник и цель совпали); `*.bak-*` в D: нет.
+- В D: установлены все пункты плана на текущий момент: A1, A2, A6 (часть), B1–B6.

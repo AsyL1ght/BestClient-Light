@@ -150,3 +150,9 @@
 - [x] A6 (часть): превью неймплейтов без per-frame `CNamePlate`/`make_unique` — `0b05df5`.
 - [x] Debug+Release собраны, форматирование/`git diff --check` чистые.
 - [ ] Установка в D: B3+A6 (`build-release\DDNet.exe`) после закрытия игры; без бэкапов, сверить SHA256.
+
+## Установка 2026-12-24 (B3 `a98d3e2` + A6 `0b05df5`)
+
+- Игра была закрыта; `build-release\DDNet.exe` скопирован в `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe` без бэкапов.
+- SHA256 `AA8132B3CA02EF693A1F21EC5BACA35519BE61F09EB3A592AD24BD8AFCFD5820`, размер 7946752 Б (источник и цель совпали); `*.bak-*` в D: нет.
+- В D: установлены все пункты плана на текущий момент: A1, A2, A6 (часть), B1–B6.
