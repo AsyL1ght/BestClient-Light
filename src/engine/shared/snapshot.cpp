@@ -1042,6 +1042,8 @@ void *CSnapshotBuilder::NewItemRaw(int Type, int Id, int Size)
 	m_DataSize += ItemSize;
 	m_NumItems++;
 
-	mem_zero(pObj->Data(), Size);
+	// bestclient-light: item data is intentionally left uninitialized, all
+	// callers overwrite the full item (NewItem mem_copy, UnpackDelta
+	// UndiffItem/mem_copy, AddExtendedItemType loop).
 	return pObj->Data();
 }

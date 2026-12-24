@@ -195,6 +195,7 @@ public:
 	void Init7(const CSnapshot *pSnapshot);
 
 	bool NewItem(int Type, int Id, const void *pData, int Size);
+	// Returns uninitialized item data (bestclient-light): write all Size bytes.
 	void *NewItemRaw(int Type, int Id, int Size);
 
 	CSnapshotItem *GetItem(int Index);
