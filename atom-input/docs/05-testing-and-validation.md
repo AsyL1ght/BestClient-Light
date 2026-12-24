@@ -259,6 +259,7 @@
 - [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
 - [x] Слоты `m_aNetAdaptive[NUM_DUMMIES]` для main/dummy, сброс при `OnEnterGame(Dummy)` и при выключенной опции/не ONLINE; `PredictionMargin()` и `Con_BclNetStats` Ping берут активный слот `g_Config.m_ClDummy`.
 - [x] Гистерезис ±2 мс: рост до `Target` сразу (если `Margin<0` или `Target > Margin+2`), спад на 1 мс за шаг (если `Target < Margin-2`), в зоне ±2 не меняется; `bcl_auto_margin` не затронут.
+- [x] B7–B13 установлены в D: 2026-12-24 при закрытой игре, без бэкапов: SHA256 `86995C93E3D1B1690F073DAE4A5D0F4DC0C145FFFEA2947A387AC199A519DF77`, 7 950 848 Б; `*.bak-*` в D: 0.
 
 ## B12 (cee7913)
 

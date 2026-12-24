@@ -168,7 +168,7 @@
 - [x] **B11.** `NET_CONN_BUFFERSIZE=64 КБ`, счётчик `dropped` в `bcl_net_stats` — `45a775e`.
 - [x] **B12.** Расширенная телеметрия `bcl_net_stats 1` (`CBclNetSnapStats`, `UpdateBclNetSnapStats`, `?i[verbose]`) — `cee7913`.
 - [x] **B13.** Adaptive margin per-connection (`m_aNetAdaptive[2]`) + гистерезис ±2 мс (рост сразу, спад −1 мс) — `549e23e`.
-- [ ] Установка B7–B13 в D: (только при закрытой игре, без бэкапов, SHA256), затем доки.
+- [x] Установка B7–B13 в D: 2026-12-24 при закрытой игре, без бэкапов: SHA256 `86995C93E3D1B1690F073DAE4A5D0F4DC0C145FFFEA2947A387AC199A519DF77`, 7 950 848 Б; `*.bak-*` в D: 0.
 - [ ] Замеры J4/J5 и `bcl_net_stats 1` на демке/сервере.
 
 ## Обновление 2026-12-24 (B7–B12, в работе)
@@ -180,12 +180,12 @@
 - [x] B11 `NET_CONN_BUFFERSIZE=64 КБ`, счётчик `dropped` в `bcl_net_stats` — `45a775e`.
 - [x] B12 телеметрия `bcl_net_stats 1` (`CBclNetSnapStats`, `UpdateBclNetSnapStats`, `?i[verbose]`) — `cee7913`; Debug+Release собраны, форматирование чистое.
 - [x] B13 adaptive margin per-connection (`m_aNetAdaptive[2]`) + гистерезис ±2 мс (рост сразу, спад −1 мс) — `549e23e`; Debug+Release собраны, форматирование чистое.
-- [ ] Установка B7–B13 в D: (только при закрытой игре, без бэкапов, SHA256), затем доки.
+- [x] Установка B7–B13 в D: 2026-12-24 при закрытой игре, без бэкапов: SHA256 `86995C93E3D1B1690F073DAE4A5D0F4DC0C145FFFEA2947A387AC199A519DF77`, 7 950 848 Б; `*.bak-*` в D: 0.
 - [ ] Замеры J4/J5 и `bcl_net_stats 1` на демке/сервере.
 
 ## B12 (2026-12-24)
 
 - [x] B12 расширенная телеметрия `bcl_net_stats 1` (`cee7913`); Debug+Release собраны, форматирование чистое.
 - [x] B13 adaptive margin per-connection + гистерезис ±2 мс (`549e23e`); Debug+Release собраны, форматирование чистое.
-- [ ] Установка B7–B13 в D: (закрытая игра, без бэкапов, SHA256).
+- [x] Установка B7–B13 в D: 2026-12-24 (закрытая игра, без бэкапов): SHA256 `86995C93E3D1B1690F073DAE4A5D0F4DC0C145FFFEA2947A387AC199A519DF77`, 7 950 848 Б; `*.bak-*` в D: 0.
 - [ ] Замеры `bcl_net_stats 1` / J4/J5 на демке/сервере.
