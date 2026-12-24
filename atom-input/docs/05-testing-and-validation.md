@@ -246,13 +246,19 @@
 - [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
 - [x] Принято без ручного теста: превью имени в настройках внешнего вида обновляется без пересоздания частей; при смене ника/цвета/размера текст обновляется через `UpdateNeeded`.
 
-## J7. Сеть B7–B11 (принято без ручного теста)
+## J7. Сеть B7–B12 (принято без ручного теста)
 
 - [x] B7 `SIO_UDP_CONNRESET` off: не мутирует данные, ошибка WSAIoctl игнорируется; сокет работает как раньше.
 - [x] B8 sixup без копии 64 КБ: `InvalidateItem` заменён на локальный `aInvalid[]`; demo- и сетевой пути используют `const CSnapshot *`; билды Debug+Release прошли.
 - [x] B9/B10 `UnpackDelta`/`NewItemRaw`: формат снапшота не менялся, все вызовы `NewItemRaw` перезаписывают данные целиком; `git clang-format`/`git diff --check` чистые; Debug+Release собраны.
 - [x] B11 буфер ресендов 64 КБ + `dropped` в `bcl_net_stats`: Debug+Release собраны.
-- [ ] B12: проверить сборку, закоммитить, затем принять.
+- [x] B12 `bcl_net_stats 1`: Debug+Release собраны, закоммичено (`cee7913`), принято без ручного теста (см. раздел B12).
+
+## J8. B13 adaptive margin per-connection + гистерезис (`549e23e`, принято без ручного теста)
+
+- [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
+- [x] Слоты `m_aNetAdaptive[NUM_DUMMIES]` для main/dummy, сброс при `OnEnterGame(Dummy)` и при выключенной опции/не ONLINE; `PredictionMargin()` и `Con_BclNetStats` Ping берут активный слот `g_Config.m_ClDummy`.
+- [x] Гистерезис ±2 мс: рост до `Target` сразу (если `Margin<0` или `Target > Margin+2`), спад на 1 мс за шаг (если `Target < Margin-2`), в зоне ±2 не меняется; `bcl_auto_margin` не затронут.
 
 ## B12 (cee7913)
 
