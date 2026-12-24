@@ -3962,15 +3962,18 @@ void CClient::Con_BclNetStats(IConsole::IResult *pResult, void *pUserData)
 	const uint64_t RecvBytes = Cur.recv_bytes - pSelf->m_BclNetStatsPrev.recv_bytes;
 	const uint64_t Resends = pSelf->m_aNetClient[g_Config.m_ClDummy].ResendCount();
 	const uint64_t NewResends = Resends >= pSelf->m_BclNetStatsPrevResends ? Resends - pSelf->m_BclNetStatsPrevResends : Resends;
+	const uint64_t Dropped = pSelf->m_aNetClient[g_Config.m_ClDummy].ResendDropCount();
+	const uint64_t NewDropped = Dropped >= pSelf->m_BclNetStatsPrevDropped ? Dropped - pSelf->m_BclNetStatsPrevDropped : Dropped;
 	const int Ping = pSelf->m_NetAdaptiveLastPing;
 	if(Secs > 0.001)
-		str_format(aBuf, sizeof(aBuf), "send=%" PRIu64 " pkt/s %" PRIu64 " B/s | recv=%" PRIu64 " pkt/s %" PRIu64 " B/s | resend=%" PRIu64 " pkt/s | ping=%d ms | prediction_margin=%d ms%s", (uint64_t)(SentPackets / Secs), (uint64_t)(SentBytes / Secs), (uint64_t)(RecvPackets / Secs), (uint64_t)(RecvBytes / Secs), (uint64_t)(NewResends / Secs), Ping, pSelf->PredictionMargin(), g_Config.m_BclNetAdaptiveMargin ? " (adaptive)" : "");
+		str_format(aBuf, sizeof(aBuf), "send=%" PRIu64 " pkt/s %" PRIu64 " B/s | recv=%" PRIu64 " pkt/s %" PRIu64 " B/s | resend=%" PRIu64 " pkt/s | dropped=%" PRIu64 " pkt/s | ping=%d ms | prediction_margin=%d ms%s", (uint64_t)(SentPackets / Secs), (uint64_t)(SentBytes / Secs), (uint64_t)(RecvPackets / Secs), (uint64_t)(RecvBytes / Secs), (uint64_t)(NewResends / Secs), (uint64_t)(NewDropped / Secs), Ping, pSelf->PredictionMargin(), g_Config.m_BclNetAdaptiveMargin ? " (adaptive)" : "");
 	else
-		str_format(aBuf, sizeof(aBuf), "total send=%" PRIu64 " pkt %" PRIu64 " B | recv=%" PRIu64 " pkt %" PRIu64 " B | resend=%" PRIu64 " pkt | ping=%d ms | prediction_margin=%d ms%s", Cur.sent_packets, Cur.sent_bytes, Cur.recv_packets, Cur.recv_bytes, Resends, Ping, pSelf->PredictionMargin(), g_Config.m_BclNetAdaptiveMargin ? " (adaptive)" : "");
+		str_format(aBuf, sizeof(aBuf), "total send=%" PRIu64 " pkt %" PRIu64 " B | recv=%" PRIu64 " pkt %" PRIu64 " B | resend=%" PRIu64 " pkt | dropped=%" PRIu64 " pkt | ping=%d ms | prediction_margin=%d ms%s", Cur.sent_packets, Cur.sent_bytes, Cur.recv_packets, Cur.recv_bytes, Resends, Dropped, Ping, pSelf->PredictionMargin(), g_Config.m_BclNetAdaptiveMargin ? " (adaptive)" : "");
 	pSelf->m_pConsole->Print(IConsole::OUTPUT_LEVEL_STANDARD, "netstats", aBuf);
 	pSelf->m_BclNetStatsPrev = Cur;
 	pSelf->m_BclNetStatsTime = Now;
 	pSelf->m_BclNetStatsPrevResends = Resends;
+	pSelf->m_BclNetStatsPrevDropped = Dropped;
 }
 
 void CClient::ConNetReset(IConsole::IResult *pResult, void *pUserData)

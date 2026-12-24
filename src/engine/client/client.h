@@ -304,6 +304,7 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	NETSTATS m_BclNetStatsPrev = {};
 	std::chrono::nanoseconds m_BclNetStatsTime = std::chrono::nanoseconds(0);
 	uint64_t m_BclNetStatsPrevResends = 0;
+	uint64_t m_BclNetStatsPrevDropped = 0;
 
 	// bestclient-light: adaptive network prediction margin (bcl_net_adaptive_margin)
 	void UpdateAdaptiveMargin();

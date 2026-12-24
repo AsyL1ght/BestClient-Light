@@ -100,7 +100,8 @@ enum
 	NET_CTRLMSG_ACCEPT = 3,
 	NET_CTRLMSG_CLOSE = 4,
 
-	NET_CONN_BUFFERSIZE = 1024 * 32,
+	// bestclient-light: was 1024 * 32, gives vital chunks more room before resends are dropped
+	NET_CONN_BUFFERSIZE = 1024 * 64,
 
 	// Addresses tracked for `sv_connlimit`, evicted least recently used. The limit stops
 	// applying once addresses are evicted before they reach `sv_connlimit`.
@@ -266,6 +267,7 @@ private:
 	int64_t m_LastSendTime;
 	int64_t m_LastResendTime;
 	uint64_t m_NumResends = 0; // bestclient-light: total retransmitted chunks
+	uint64_t m_NumResendsDropped = 0; // bestclient-light: vital chunks not saved for resend (resend buffer full)
 	bool m_ResendRequested;
 
 	char m_aErrorString[256];
@@ -339,6 +341,7 @@ public:
 	// Needed for GotProblems in NetClient
 	int64_t LastRecvTime() const { return m_LastRecvTime; }
 	uint64_t NumResends() const { return m_NumResends; } // bestclient-light
+	uint64_t NumResendsDropped() const { return m_NumResendsDropped; } // bestclient-light
 	int64_t ConnectTime() const { return m_LastUpdateTime; }
 
 	int AckSequence() const { return m_Ack; }
@@ -647,6 +650,7 @@ public:
 	int State();
 	const NETADDR *ServerAddress() const { return m_Connection.PeerAddress(); }
 	uint64_t ResendCount() const { return m_Connection.NumResends(); } // bestclient-light
+	uint64_t ResendDropCount() const { return m_Connection.NumResendsDropped(); } // bestclient-light
 	void ConnectAddresses(const NETADDR **ppAddrs, int *pNumAddrs) const { m_Connection.ConnectAddresses(ppAddrs, pNumAddrs); }
 	bool GotProblems(int64_t MaxLatency) const;
 	const char *ErrorString() const;

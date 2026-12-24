@@ -187,6 +187,7 @@ int CNetConnection::QueueChunkEx(int Flags, int DataSize, const void *pData, int
 		else
 		{
 			// out of buffer, don't save the packet and hope nobody will ask for resend
+			m_NumResendsDropped++; // bestclient-light
 			return -1;
 		}
 	}
