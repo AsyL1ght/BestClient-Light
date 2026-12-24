@@ -490,3 +490,10 @@ Release-сборка после правки пересобрана успешн
 - `PurgeAll()`/`PurgeUntil()` не освобождают память, а возвращают холдеры в пул; `FreePool()` (вызывается из деструктора) освобождает все буферы и холдеры.
 - `AltDataSize == 0` оставляет буфер в холдере, `Get()` отдаёт `ppAltData = nullptr` как раньше.
 - Debug+Release собраны, форматирование чистое. Установка в D: отложена — на момент коммита запущен `DDNet.exe` (PID 20104).
+
+## A6. Per-frame аллокации (часть 1) — реализовано (`0b05df5`, 2026-12-24)
+
+- `RenderNamePlatePreview` (`nameplates.cpp:1229`) создавал `CNamePlate` на стеке каждый кадр → `make_unique` ~13 частей + `std::vector` (99, 853) и `delete` в конце.
+- Теперь `CNamePlatesData::m_aPreviewNamePlates[2]` (по Dummy), `Update()` в рендере, сброс в `ResetNamePlates()` (вызывается в т.ч. из `OnWindowResize`). `Init()` не дублирует части после сброса (`m_vpParts` уже заполнен).
+- `InputsFieldLines` (`menus_bestclient-light.cpp:2120-2134`) — просто float-арифметика раскладки, аллокаций нет; оставлено как есть.
+- Debug+Release собраны, форматирование чистое. Установка в D: ждёт закрытия игры (PID 20104).

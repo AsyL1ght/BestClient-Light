@@ -144,3 +144,9 @@
 - [x] B3: пул `CSnapshotStorage` (холдеры + буферы) — `a98d3e2`.
 - [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
 - [ ] Установить Release в D: после закрытия игры (на момент коммита был запущен `DDNet.exe` PID 20104); без бэкапов, сверить SHA256.
+
+## Обновление 2026-12-24 (A6, 0b05df5)
+
+- [x] A6 (часть): превью неймплейтов без per-frame `CNamePlate`/`make_unique` — `0b05df5`.
+- [x] Debug+Release собраны, форматирование/`git diff --check` чистые.
+- [ ] Установка в D: B3+A6 (`build-release\DDNet.exe`) после закрытия игры; без бэкапов, сверить SHA256.

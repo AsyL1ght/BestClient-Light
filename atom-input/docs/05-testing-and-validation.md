@@ -240,3 +240,8 @@
 - [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
 - [x] Ревью: `AltDataSize == 0` сохраняет буфер (Get возвращает nullptr), освобождение в `FreePool()`, `m_aDemorecSnapshotHolders` в пул не попадают.
 - [x] Принято без ручного теста (по договорённости): заход на сервер/демку, рост RSS без утечек.
+
+## J6. Per-frame аллокации неймплейтов (A6, 0b05df5)
+
+- [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
+- [x] Принято без ручного теста: превью имени в настройках внешнего вида обновляется без пересоздания частей; при смене ника/цвета/размера текст обновляется через `UpdateNeeded`.
