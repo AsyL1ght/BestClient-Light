@@ -245,3 +245,11 @@
 
 - [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
 - [x] Принято без ручного теста: превью имени в настройках внешнего вида обновляется без пересоздания частей; при смене ника/цвета/размера текст обновляется через `UpdateNeeded`.
+
+## J7. Сеть B7–B11 (принято без ручного теста)
+
+- [x] B7 `SIO_UDP_CONNRESET` off: не мутирует данные, ошибка WSAIoctl игнорируется; сокет работает как раньше.
+- [x] B8 sixup без копии 64 КБ: `InvalidateItem` заменён на локальный `aInvalid[]`; demo- и сетевой пути используют `const CSnapshot *`; билды Debug+Release прошли.
+- [x] B9/B10 `UnpackDelta`/`NewItemRaw`: формат снапшота не менялся, все вызовы `NewItemRaw` перезаписывают данные целиком; `git clang-format`/`git diff --check` чистые; Debug+Release собраны.
+- [x] B11 буфер ресендов 64 КБ + `dropped` в `bcl_net_stats`: Debug+Release собраны.
+- [ ] B12: проверить сборку, закоммитить, затем принять.

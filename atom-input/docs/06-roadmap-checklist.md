@@ -169,3 +169,15 @@
 - [ ] **B12.** Расширенная телеметрия `bcl_net_stats` (опция/консоль, default off).
 - [ ] **B13.** Adaptive margin per-connection + гистерезис (default 0).
 - [ ] Замеры J4/J5 (bcl_net_stats + adaptive margin) в бою и до/после B7–B13.
+
+## Обновление 2026-12-24 (B7–B12, в работе)
+
+- [x] B7 Windows `SIO_UDP_CONNRESET` off (`net_udp_tune_buffers`, `net.cpp`) — `5d0ab5c`.
+- [x] B8 `TranslateSnap` на `const CSnapshot *`, без копии 64 КБ и `m_aSnapshotTrans` — `818903a`.
+- [x] B9 хэш-индекс `CSnapshotKeyIndex` в `UnpackDelta` (`snapshot.cpp`) — `b59fb68`.
+- [x] B10 убран `mem_zero` в `CSnapshotBuilder::NewItemRaw` — `97592dd`.
+- [x] B11 `NET_CONN_BUFFERSIZE=64 КБ`, счётчик `dropped` в `bcl_net_stats` — `45a775e`.
+- [ ] B12 телеметрия `bcl_net_stats 1` (`CBclNetSnapStats`, `UpdateBclNetSnapStats`, `?i[verbose]`) — изменения в рабочем дереве, сборка запущена; закоммитить после проверки.
+- [ ] B13 adaptive margin per-connection (`m_aNetAdaptive[2]`) + гистерезис ±2 мс (рост сразу, спад −1 мс).
+- [ ] Установка B7–B13 в D: (только при закрытой игре, без бэкапов, SHA256), затем доки.
+- [ ] Замеры J4/J5 и `bcl_net_stats 1` на демке/сервере.
