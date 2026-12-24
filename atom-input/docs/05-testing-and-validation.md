@@ -228,3 +228,9 @@
   договорённости считать выполненной без ручного теста.
 - Урок: у `CPacker`/`CAbstractPacker` всегда вызывать `Reset()` (или
   использовать `CMsgPacker`, который вызывает его в конструкторе).
+
+## J4. Адаптивный PredictionMargin (B2, 2026-12-24, `6a5399f`)
+
+- [ ] Включить `bcl_net_adaptive_margin 1`, зайти на сервер, снять `bcl_net_stats` (resend pkt/s, ping, prediction_margin).
+- [ ] Проверить рост margin при пинге/джиттере/ресендах (рост сразу, спад −1 мс раз в 500 мс) и что при `0` всё как раньше.
+- [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые; установлено в D: 2026-12-24 07:00.

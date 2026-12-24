@@ -203,3 +203,9 @@ DDNet отдельно, а продолжать улучшать upstream-фай
   - [ ] Следующее: остаток плана оптимизаций — B2 адаптивный `PredictionMargin` (опция default 0), A4 Vulkan `present=-1000001004`/staging, A5 `OnPredict`, A6 по профилю (`docs/08`, раздел «План оптимизаций FPS и сети»); отдельный клон официального DDNet не нужен (удалён)
   - Осталось: in-game тесты/регресс (B/C/D/E/F), модульные тесты, `.clang-tidy`, автотест
     на демке (`docs/06`, `docs/08`)
+
+## Обновление 2026-12-24 07:00 (6a5399f, B2)
+
+- `6a5399f` (B2, сеть/пинг): адаптивный `PredictionMargin` — опция `bcl_net_adaptive_margin` (default `0` = как раньше). Учитывает пинг (`IGameClient::LocalLatency()`), его джиттер (EMA) и темп ресендов (`CNetConnection::m_NumResends`); margin = max(9, ping/4) + jitter*0.75 + min(resendRate*2,30), clamp 9..300, пересчёт раз в 500 мс (рост сразу, спад −1 мс). `cl_prediction_margin` и ввод не меняются. UI: «Adaptive margin» в Tools→Inputs (ru «Адаптивный запас», zh «自适应边距»). `bcl_net_stats` печатает resend pkt/s, ping и prediction_margin.
+- Установлено в D: 2026-12-24 07:00: `DDNet.exe` SHA256 `44B2787504D44344972DB839EF485C9830E47A0C7E73BCEE89CD93A75447A5C8` (7947264 B); `russian.txt`/`simplified_chinese.txt` синхронизированы.
+- Правило: бэкапы `*.bak-*` в D: больше не создаются (история в git); перед копированием Release проверять `Get-Process DDNet` и сверять SHA256.

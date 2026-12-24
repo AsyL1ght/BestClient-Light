@@ -473,3 +473,12 @@ Release-сборка после правки пересобрана успешн
 Добавлены (untracked): `atom_input.h`, `atom_input.cpp`. Коммит не создавался.
 Примечание: `git` предупреждает о переводе LF→CRLF в файлах локализации —
 это ожидаемое поведение настроек autocrlf, содержимое корректно.
+
+## B2. Адаптивный PredictionMargin — реализовано (`6a5399f`, 2026-12-24)
+
+- Опция `bcl_net_adaptive_margin` (default `0`) в `config_variables_bestclient-light.h`.
+- `CClient::PredictionMargin()` возвращает адаптивное значение только при включённой опции; иначе прежняя формула (`SyncWeaponInput ? cl_prediction_margin : 10`).
+- `CClient::UpdateAdaptiveMargin()` (в конце `Update()`): пинг из `IGameClient::LocalLatency()` (`m_Snap.m_pLocalInfo->m_Latency`), джиттер EMA 0.2, ресенды через `CNetConnection::m_NumResends` (счётчик в `ResendChunk`), окно 1 с + EMA 0.5. Цель = max(9, ping/4) + jitter*0.75 + min(resendRate*2, 30), clamp 9..300; пересчёт раз в 500 мс. Сброс в `OnEnterGame` и вне ONLINE.
+- `bcl_net_stats`: добавлены `resend pkt/s`, `ping`, `prediction_margin` с пометкой `(adaptive)`.
+- UI: чекбокс «Adaptive margin» (ru «Адаптивный запас», zh «自适应边距»), каталог поиска, `InputsFooterLines` +1.
+- Сборка/установка: Debug+Release 06:5x; D: 07:00, SHA256 `44B2787504D44344972DB839EF485C9830E47A0C7E73BCEE89CD93A75447A5C8` (7947264 B), новые бэкапы не создавались.

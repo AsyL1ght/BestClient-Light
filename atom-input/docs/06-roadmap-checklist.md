@@ -130,3 +130,11 @@
   - [x] `0666eaf`: Debug+Release собраны; `clang-format`/`git diff --check` чистые; Release скопирован в D: 2026-12-24 05:53 при закрытой игре (бэкап `DDNet.exe.bak-20261224-055305` = `98bc307`, SHA256 совпали; `build-release\DDNet.exe` 7945728, SHA256 `155180F5…F16DE0BB`); выявился вылет при заходе на сервер → `521f27e`; J1–J3 — считать выполненными без ручного теста
   - [x] `521f27e` (hotfix `0666eaf`): в `SendInput` fast-path добавлен `Pack.Reset()` — `CAbstractPacker` не инициализирует `m_pCurrent` конструктором, из-за чего `Pack.Size()` был мусором и срабатывал assert `network.cpp(39)` `chunk too large` / `network.cpp(445)` `Invalid network chunk size` при заходе на любой сервер; Debug+Release собраны; `clang-format --lines=421:432`/`git diff --check` чистые; Release скопирован в D: 2026-12-24 06:09 при закрытой игре (бэкап `DDNet.exe.bak-20261224-060949` = битый `0666eaf`, SHA256 совпали; `build-release\DDNet.exe` 7945728, SHA256 `41B14FFF…C0938B`)
 - [ ] Ограничения: не добавлять в официальный клиент аимбот/автохук/автоматизацию (бан по правилам DDNet); предсказание/сглаживание — клиентская серая зона, проверять правила серверов; сохранять лицензионные notice (DDNet — zlib-подобная, BestClient-Light — MIT); не трогать установленный `D:\...\DDraceNetwork\DDNet.exe` без явной просьбы; отдельный клон официального DDNet не нужен (созданный `Documents\ddnet-official` удалён 2026-12-24) — работаем с upstream-файлами внутри `BestClient-Light`.
+
+## Обновление 2026-12-24 07:00
+
+- [x] B2: адаптивный `PredictionMargin` (`bcl_net_adaptive_margin`, default 0) — `6a5399f`.
+- [x] `bcl_net_stats`: resend pkt/s, ping, prediction_margin (adaptive).
+- [x] Debug+Release собраны, `git clang-format --diff HEAD` чистый; установлено в D: 07:00 (`44B27875…`, 7947264 B).
+- Новое правило: `*.bak-*` в D: не создавать (история в git); перед копированием проверять `Get-Process DDNet`.
+- [ ] Проверить `bcl_net_adaptive_margin 1` в бою и `bcl_net_stats`, сравнить с ручным `cl_prediction_margin`.
