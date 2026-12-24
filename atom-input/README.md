@@ -227,3 +227,20 @@ DDNet отдельно, а продолжать улучшать upstream-фай
 - Игра была закрыта; `build-release\DDNet.exe` скопирован в `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe` без бэкапов.
 - SHA256 `AA8132B3CA02EF693A1F21EC5BACA35519BE61F09EB3A592AD24BD8AFCFD5820`, размер 7946752 Б (источник и цель совпали); `*.bak-*` в D: нет.
 - В D: установлены все пункты плана на текущий момент: A1, A2, A6 (часть), B1–B6.
+
+## Состояние на 2026-12-24 (после установки B3+A6)
+
+- В D: установлен `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe`: SHA256 `AA8132B3CA02EF693A1F21EC5BACA35519BE61F09EB3A592AD24BD8AFCFD5820`, 7946752 Б (B3 `a98d3e2` + A6 `0b05df5`; включает также A1, A2, B1–B6/A6-часть). Бэкапы `*.bak-*` в D: удалены полностью и больше не создаются (история в git); перед копированием Release проверять `Get-Process DDNet` (игра должна быть закрыта), после — сверять SHA256.
+- Репозитории чистые. `BestClient-Light`: `c39a251` (docs sync), код `0b05df5` (A6), `a98d3e2` (B3), `6a5399f` (B2), `2402f82`; `atom-input`: `a4f4c7f` (docs установки), `0d76f54`, `c8dabb3`, `efa4cb9`.
+- A1–A6 (часть), B1–B6 реализованы; ручные проверки J1–J6 приняты без тестирования (по просьбе пользователя). Пользователь уточнил: adaptive margin и auto margin из Best — по сути одно и то же, но нужно оставить обе опции (auto margin не трогать, adaptive — `bcl_net_adaptive_margin`, default 0, уже реализована в `6a5399f`).
+- Сборка: `powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\AsyL1ght\Documents\atom-input\scripts\build-client.ps1" -Root "C:\Users\AsyL1ght\Documents\BestClient-Light" -Config Release|Debug -Target everything`. Форматирование: `git clang-format --diff HEAD -- <файлы>` (PATH: `%APPDATA%\Python\Python315\Scripts`), `git diff --check`.
+
+### Следующие кандидаты по сети (идеи, НЕ реализованы, обсуждены 2026-12-24)
+
+1. **B7. Windows `SIO_UDP_CONNRESET` off** (`src/base/net.cpp`, `net_udp_create`): `WSAIoctl(socket, SIO_UDP_CONNRESET, &FALSE)` для создаваемых UDP-сокетов (IPv4/IPv6) — ICMP port unreachable больше не вызывает `WSAECONNRESET`/`recvfrom=-1`; прозрачно, default-on.
+2. **B8. Sixup без копии 64 КБ на снапшот** (`client.cpp:2424-2426`): `TmpTransSnapBuffer` копируется только из-за `CSnapshot *` в `TranslateSnap`; сделать `const CSnapshot *` (`src/engine/client.h:463`, `gameclient.h:794`, `gameclient.cpp`, `sixup_translate_snapshot.cpp:12`), убрать `mem_copy` и лишнее поле `m_aSnapshotTrans`, если не используется.
+3. **B9. Ускорить `UnpackDelta`/поиск айтемов** (`snapshot.cpp`): линейные `CSnapshotBuilder::FindItemIndexByKey`/`GetItemIndex` → хэш-индекс по `Key` за один проход (как `CItemList` в `CreateDelta`), формат/порядок снапшота не менять; замер CPU до/после.
+4. **B10. Убрать двойную запись айтемов** (`CSnapshotBuilder::NewItemRaw` → `mem_zero`, затем `mem_copy`/`UndiffItem`): аудит вызовов и опциональный no-zero путь.
+5. **B11. Буфер ресендов** (`NET_CONN_BUFFERSIZE = 32 КБ`, `network.h:103`): при потерях `m_Buffer.Allocate` может не сохранить vital; увеличить до 64–128 КБ + счётчик «не сохранено для ресенда» в `bcl_net_stats` (осторожно: память сервера × клиенты).
+6. **B12. Телеметрия сети** (консоль/опция, default off): расширить `bcl_net_stats` — байты/сжатие снапшотов на тик, опоздавшие/пропущенные снапшоты, интервалы прихода, отдельно main/dummy; для замеров J4/J5.
+7. **B13. Adaptive margin: per-connection + гистерезис** (`bcl_net_adaptive_margin`): отдельные `m_aNetAdaptiveMargin[2]` для main/dummy и мёртвая зона ±1–2 мс; auto margin из Best не трогать.

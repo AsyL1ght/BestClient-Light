@@ -156,3 +156,16 @@
 - Игра была закрыта; `build-release\DDNet.exe` скопирован в `D:\SteamLibrary\steamapps\common\best-client-light\DDNet.exe` без бэкапов.
 - SHA256 `AA8132B3CA02EF693A1F21EC5BACA35519BE61F09EB3A592AD24BD8AFCFD5820`, размер 7946752 Б (источник и цель совпали); `*.bak-*` в D: нет.
 - В D: установлены все пункты плана на текущий момент: A1, A2, A6 (часть), B1–B6.
+
+## Состояние на 2026-12-24 (после установки B3+A6)
+
+- [x] Установлено в D: B3+A6 (и A1, A2, B1–B6): SHA256 `AA8132B3CA02EF693A1F21EC5BACA35519BE61F09EB3A592AD24BD8AFCFD5820`, 7946752 Б; `*.bak-*` в D: нет.
+- [x] J1–J6 приняты без ручного тестирования; B2 (`bcl_net_adaptive_margin`) и auto margin сосуществуют (по решению пользователя).
+- [ ] **B7.** Windows `SIO_UDP_CONNRESET` off в `net_udp_create` (`src/base/net.cpp`).
+- [ ] **B8.** Sixup: `TranslateSnap` на `const CSnapshot *`, убрать копию `TmpTransSnapBuffer` 64 КБ (`client.cpp:2424-2426`).
+- [ ] **B9.** Хэш-индекс для `FindItemIndexByKey`/`GetItemIndex` в `snapshot.cpp` (ускорить `UnpackDelta`).
+- [ ] **B10.** Аудит `NewItemRaw` `mem_zero` (двойная запись).
+- [ ] **B11.** Увеличить `NET_CONN_BUFFERSIZE` + счётчик несохранённых ресендов.
+- [ ] **B12.** Расширенная телеметрия `bcl_net_stats` (опция/консоль, default off).
+- [ ] **B13.** Adaptive margin per-connection + гистерезис (default 0).
+- [ ] Замеры J4/J5 (bcl_net_stats + adaptive margin) в бою и до/после B7–B13.
