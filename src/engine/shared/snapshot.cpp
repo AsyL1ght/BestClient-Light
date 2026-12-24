@@ -636,16 +636,31 @@ void CSnapshotStorage::Init()
 {
 	m_pFirst = nullptr;
 	m_pLast = nullptr;
+	m_pFree = nullptr;
+}
+
+void CSnapshotStorage::FreePool()
+{
+	PurgeAll();
+	while(m_pFree)
+	{
+		CHolder *pNext = m_pFree->m_pNext;
+		free(m_pFree->m_pSnap);
+		free(m_pFree->m_pAltSnap);
+		free(m_pFree);
+		m_pFree = pNext;
+	}
 }
 
 void CSnapshotStorage::PurgeAll()
 {
+	// bestclient-light: recycle holders and their buffers instead of freeing
 	while(m_pFirst)
 	{
 		CHolder *pNext = m_pFirst->m_pNext;
-		free(m_pFirst->m_pSnap);
-		free(m_pFirst->m_pAltSnap);
-		free(m_pFirst);
+		m_pFirst->m_pPrev = nullptr;
+		m_pFirst->m_pNext = m_pFree;
+		m_pFree = m_pFirst;
 		m_pFirst = pNext;
 	}
 	m_pLast = nullptr;
@@ -660,16 +675,17 @@ void CSnapshotStorage::PurgeUntil(int Tick)
 		CHolder *pNext = pHolder->m_pNext;
 		if(pHolder->m_Tick >= Tick)
 			return; // no more to remove
-		free(pHolder->m_pSnap);
-		free(pHolder->m_pAltSnap);
-		free(pHolder);
 
 		// did we come to the end of the list?
 		if(!pNext)
 			break;
 
+		// bestclient-light: unlink and recycle instead of freeing
 		m_pFirst = pNext;
 		pNext->m_pPrev = nullptr;
+		pHolder->m_pPrev = nullptr;
+		pHolder->m_pNext = m_pFree;
+		m_pFree = pHolder;
 		pHolder = pNext;
 	}
 
@@ -683,23 +699,47 @@ void CSnapshotStorage::Add(int Tick, int64_t Tagtime, size_t DataSize, const voi
 	dbg_assert(DataSize <= (size_t)CSnapshot::MAX_SIZE, "Snapshot data size invalid");
 	dbg_assert(AltDataSize <= (size_t)CSnapshot::MAX_SIZE, "Alt snapshot data size invalid");
 
-	CHolder *pHolder = static_cast<CHolder *>(malloc(sizeof(CHolder)));
+	// bestclient-light: reuse recycled holder and buffers when possible
+	CHolder *pHolder;
+	if(m_pFree)
+	{
+		pHolder = m_pFree;
+		m_pFree = pHolder->m_pNext;
+	}
+	else
+	{
+		pHolder = static_cast<CHolder *>(malloc(sizeof(CHolder)));
+		pHolder->m_pSnap = nullptr;
+		pHolder->m_pAltSnap = nullptr;
+		pHolder->m_SnapCapacity = 0;
+		pHolder->m_AltSnapCapacity = 0;
+	}
 	pHolder->m_Tick = Tick;
 	pHolder->m_Tagtime = Tagtime;
 
-	pHolder->m_pSnap = static_cast<CSnapshot *>(malloc(DataSize));
+	if(pHolder->m_SnapCapacity < DataSize)
+	{
+		free(pHolder->m_pSnap);
+		pHolder->m_pSnap = static_cast<CSnapshot *>(malloc(DataSize));
+		pHolder->m_SnapCapacity = DataSize;
+	}
 	mem_copy(pHolder->m_pSnap, pData, DataSize);
 	pHolder->m_SnapSize = DataSize;
 
 	if(AltDataSize) // create alternative if wanted
 	{
-		pHolder->m_pAltSnap = static_cast<CSnapshot *>(malloc(AltDataSize));
+		if(pHolder->m_AltSnapCapacity < AltDataSize)
+		{
+			free(pHolder->m_pAltSnap);
+			pHolder->m_pAltSnap = static_cast<CSnapshot *>(malloc(AltDataSize));
+			pHolder->m_AltSnapCapacity = AltDataSize;
+		}
 		mem_copy(pHolder->m_pAltSnap, pAltData, AltDataSize);
 		pHolder->m_AltSnapSize = AltDataSize;
 	}
 	else
 	{
-		pHolder->m_pAltSnap = nullptr;
+		// keep the recycled buffer for later use, only mark it empty
 		pHolder->m_AltSnapSize = 0;
 	}
 
@@ -733,7 +773,7 @@ int CSnapshotStorage::Get(int Tick, int64_t *pTagtime, const CSnapshot **ppData,
 			if(ppData)
 				*ppData = pHolder->m_pSnap;
 			if(ppAltData)
-				*ppAltData = pHolder->m_pAltSnap;
+				*ppAltData = pHolder->m_AltSnapSize ? pHolder->m_pAltSnap : nullptr;
 			return pHolder->m_SnapSize;
 		}
 		if(pHolder->m_Tick < Tick)
