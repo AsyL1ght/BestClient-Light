@@ -313,7 +313,7 @@ class CClient : public IClient, public CDemoPlayer::IListener
 		uint64_t m_CompBytes = 0;
 		uint64_t m_RawBytes = 0;
 		uint64_t m_DeltaBytes = 0;
-		uint64_t m_SkippedTicks = 0;
+		uint64_t m_SkippedSnaps = 0;
 		uint64_t m_LateArrivals = 0;
 		uint64_t m_IntervalSumUs = 0;
 		uint64_t m_IntervalCount = 0;
@@ -323,6 +323,7 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	};
 	CBclNetSnapStats m_aBclNetSnapStats[NUM_DUMMIES];
 	CBclNetSnapStats m_aBclNetSnapStatsPrev[NUM_DUMMIES];
+	std::chrono::nanoseconds m_aBclNetSnapPrevTime[NUM_DUMMIES] = {};
 	void UpdateBclNetSnapStats(int Conn, int GameTick, int CompBytes, int RawBytes, int DeltaBytes);
 
 	// bestclient-light: adaptive network prediction margin (bcl_net_adaptive_margin)

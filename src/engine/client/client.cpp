@@ -582,6 +582,7 @@ void CClient::OnEnterGame(bool Dummy)
 	// bestclient-light: reset extended snapshot telemetry for this connection
 	m_aBclNetSnapStats[Dummy].Reset();
 	m_aBclNetSnapStatsPrev[Dummy].Reset();
+	m_aBclNetSnapPrevTime[Dummy] = time_get_nanoseconds();
 	m_SnapCrcErrors = 0;
 	// Also make gameclient aware that snapshots have been purged
 	GameClient()->InvalidateSnapshot();
@@ -3956,12 +3957,14 @@ void CClient::UpdateBclNetSnapStats(int Conn, int GameTick, int CompBytes, int R
 	Stats.m_DeltaBytes += DeltaBytes;
 
 	const int TickSpeed = std::max(1, GameTickSpeed());
+	const int Diff = Stats.m_LastTick >= 0 ? GameTick - Stats.m_LastTick : 0;
 	if(Stats.m_LastTick >= 0)
 	{
-		const int Diff = GameTick - Stats.m_LastTick;
-		// ignore large jumps after pauses/reconnects, only count skipped ticks in normal flow
-		if(Diff > 1 && Diff <= 2 * TickSpeed)
-			Stats.m_SkippedTicks += (uint64_t)(Diff - 1);
+		// ignore large jumps after pauses/reconnects
+		// servers snapshot every 2nd tick by default (sv_high_bandwidth off):
+		// count missed 2-tick snapshots beyond that regular cadence
+		if(Diff > 2 && Diff <= 2 * TickSpeed)
+			Stats.m_SkippedSnaps += (uint64_t)((Diff - 1) / 2);
 	}
 	Stats.m_LastTick = GameTick;
 
@@ -3973,8 +3976,13 @@ void CClient::UpdateBclNetSnapStats(int Conn, int GameTick, int CompBytes, int R
 		{
 			Stats.m_IntervalSumUs += (uint64_t)DiffUs;
 			Stats.m_IntervalCount++;
-			if(DiffUs > (int64_t)1000000 / TickSpeed * 3 / 2)
-				Stats.m_LateArrivals++;
+			// late when arrival took >1.5x the game time between the two snapshots
+			if(Diff > 0)
+			{
+				const int64_t ExpectedUs = (int64_t)Diff * 1000000 / TickSpeed;
+				if(DiffUs * 2 > ExpectedUs * 3)
+					Stats.m_LateArrivals++;
+			}
 		}
 	}
 	Stats.m_LastTimeUs = NowUs;
@@ -4006,24 +4014,26 @@ void CClient::Con_BclNetStats(IConsole::IResult *pResult, void *pUserData)
 	pSelf->m_BclNetStatsTime = Now;
 	pSelf->m_BclNetStatsPrevResends = Resends;
 	pSelf->m_BclNetStatsPrevDropped = Dropped;
-	if(pResult->NumArguments() > 0 && pResult->GetInteger(0) != 0)
+	const bool Verbose = pResult->NumArguments() > 0 && pResult->GetInteger(0) != 0;
+	for(int ConnIdx = 0; ConnIdx < NUM_DUMMIES; ConnIdx++)
 	{
-		for(int ConnIdx = 0; ConnIdx < NUM_DUMMIES; ConnIdx++)
+		const CBclNetSnapStats &CurSnap = pSelf->m_aBclNetSnapStats[ConnIdx];
+		const CBclNetSnapStats &PrevSnap = pSelf->m_aBclNetSnapStatsPrev[ConnIdx];
+		const double SnapSecs = pSelf->m_aBclNetSnapPrevTime[ConnIdx].count() != 0 ? std::chrono::duration<double>(Now - pSelf->m_aBclNetSnapPrevTime[ConnIdx]).count() : 0.0;
+		if(Verbose)
 		{
-			const CBclNetSnapStats &CurSnap = pSelf->m_aBclNetSnapStats[ConnIdx];
-			const CBclNetSnapStats &PrevSnap = pSelf->m_aBclNetSnapStatsPrev[ConnIdx];
 			const uint64_t Snaps = CurSnap.m_NumSnaps - PrevSnap.m_NumSnaps;
 			const uint64_t CompBytes = CurSnap.m_CompBytes - PrevSnap.m_CompBytes;
 			const uint64_t DeltaBytes = CurSnap.m_DeltaBytes - PrevSnap.m_DeltaBytes;
 			const uint64_t RawBytes = CurSnap.m_RawBytes - PrevSnap.m_RawBytes;
-			const uint64_t Skipped = CurSnap.m_SkippedTicks - PrevSnap.m_SkippedTicks;
+			const uint64_t Skipped = CurSnap.m_SkippedSnaps - PrevSnap.m_SkippedSnaps;
 			const uint64_t Late = CurSnap.m_LateArrivals - PrevSnap.m_LateArrivals;
 			const uint64_t Intervals = CurSnap.m_IntervalCount - PrevSnap.m_IntervalCount;
 			const uint64_t IntervalSumUs = CurSnap.m_IntervalSumUs - PrevSnap.m_IntervalSumUs;
 			const char *pName = ConnIdx == CONN_MAIN ? "main" : "dummy";
-			if(Secs > 0.001)
+			if(SnapSecs > 0.001)
 				str_format(aBuf, sizeof(aBuf), "snap %s: %.1f/s | comp=%.0f B delta=%.0f B snap=%.0f B ratio=%.2fx | skipped=%" PRIu64 " late=%" PRIu64 " | interval=%.1f ms",
-					pName, Snaps / Secs,
+					pName, Snaps / SnapSecs,
 					Snaps ? (double)CompBytes / Snaps : 0.0,
 					Snaps ? (double)DeltaBytes / Snaps : 0.0,
 					Snaps ? (double)RawBytes / Snaps : 0.0,
@@ -4032,11 +4042,12 @@ void CClient::Con_BclNetStats(IConsole::IResult *pResult, void *pUserData)
 					Intervals ? (double)IntervalSumUs / Intervals / 1000.0 : 0.0);
 			else
 				str_format(aBuf, sizeof(aBuf), "total snap %s: %" PRIu64 " | comp=%" PRIu64 " B delta=%" PRIu64 " B snap=%" PRIu64 " B | skipped=%" PRIu64 " late=%" PRIu64 " | interval=%.1f ms",
-					pName, CurSnap.m_NumSnaps, CurSnap.m_CompBytes, CurSnap.m_DeltaBytes, CurSnap.m_RawBytes, CurSnap.m_SkippedTicks, CurSnap.m_LateArrivals,
+					pName, CurSnap.m_NumSnaps, CurSnap.m_CompBytes, CurSnap.m_DeltaBytes, CurSnap.m_RawBytes, CurSnap.m_SkippedSnaps, CurSnap.m_LateArrivals,
 					CurSnap.m_IntervalCount ? (double)CurSnap.m_IntervalSumUs / CurSnap.m_IntervalCount / 1000.0 : 0.0);
 			pSelf->m_pConsole->Print(IConsole::OUTPUT_LEVEL_STANDARD, "netstats", aBuf);
-			pSelf->m_aBclNetSnapStatsPrev[ConnIdx] = CurSnap;
 		}
+		pSelf->m_aBclNetSnapStatsPrev[ConnIdx] = CurSnap;
+		pSelf->m_aBclNetSnapPrevTime[ConnIdx] = Now;
 	}
 }
 
