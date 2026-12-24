@@ -10,6 +10,7 @@
 
 | Коммит | Содержание |
 |---|---|
+| `0666eaf` | Оптимизации FPS/сети (см. раздел «План оптимизаций»): кэш легаси-текста `ITextRender::Text()` (`text.cpp`, `TEXT_CACHE_SIZE=256`, ключ текст+позиция+размер+флаги+пресет+цвет+версия атласа, сброс на resize/atlas/shutdown), scratch-векторы в `render_layer.cpp`/`players.cpp`, `SO_RCVBUF/SO_SNDBUF` в `net_udp_create` (1 МБ → fallback), persistent snapshot-буферы в `CClient` (вместо ~320 КБ стека на снапшот), `SendInput` одним `CPacker` без `CMsgPacker`/`RepackMsg`, `timeBeginPeriod(1)` в `CClient::Run`, команда `bcl_net_stats` |
 | `ff21b6c` | `BclPrediction::Slot()` в `ancient_input.cpp`, `azure_input.cpp`, `cloud_input.cpp`, `light_input.cpp`, `tclient/trails.cpp`; чистка `Slot((X))` → `Slot(X)` |
 | `98bc307` | `BclPrediction::RING_SIZE=200`/`Slot(Tick)` в `gameclient.h`; все `% 200` колец предсказания/`m_aPreInputs` заменены в `gameclient.cpp`, `atom_input.cpp`, `fast_practice.cpp`; `SendInput`: `PrepareInputForSend` вызывается in-place над слотом `m_aInputs`, временный `aSendData` и два `mem_copy` удалены |
 | `a143d08` | Наблюдение из игры: `atom_status` показывал `OFF/tick=-1`, а при `feedback 0` — `error_samples=0`. Теперь `m_Hud*` обновляются всегда для локального Atom (не только при HUD/debug), а `RecordPredictionError` считает статистику ошибки и `LastErrorUnits` независимо от debug и `Error feedback` (сила feedback влияет только на `fb`) |
@@ -211,7 +212,37 @@ Release-копии в `D:\SteamLibrary\steamapps\common\best-client-light`:
   (DDNet — zlib-подобная, BestClient-Light — MIT); установленный
   `D:\...\DDraceNetwork\DDNet.exe` не трогать без явной просьбы.
 
-## План оптимизаций FPS и сети (интернет) — 2026-12-24 (к выполнению)
+## План оптимизаций FPS и сети (интернет) — 2026-12-24 (выполняется)
+
+Выполнено в `0666eaf` (Debug+Release собраны, `clang-format --dry-run --Werror`
+по `text.cpp`/`net.cpp`/`players.cpp`/`render_layer.cpp` и `git diff --check`
+чистые):
+- **A1** — кэш легаси-текста `ITextRender::Text()` в `engine/client/text.cpp`:
+  `STextCacheEntry[256]` в `CTextRender`; ключ — текст, x/y, размер, `LineWidth`,
+  `m_RenderFlags`, пресет шрифта, цвет; сброс на resize/`Shutdown`/смену версии
+  атласа (`CGlyphMap::m_AtlasVersion`, инкремент в `IncreaseGlyphMapSize`/`Clear`);
+  контейнеры без `ONE_TIME_USE`, переполнение — round-robin с удалением старого.
+- **A2** — `render_layer.cpp` (`vpIndexOffsets`/`vDrawCounts`) и `players.cpp`
+  (`vLineSegments`/`vLineQuadSegments`) — статические scratch-векторы с `clear()`.
+- **B1** — `net.cpp`: `net_udp_tune_buffers()` для IPv4/IPv6 UDP:
+  `SO_RCVBUF`/`SO_SNDBUF` 1 МБ → 512/256/128/64 КБ fallback (ошибки молча).
+- **B3** — `client.h/cpp`: `m_aSnapshotTmpDelta/Tmp/TmpAlt/Trans/SnapSeven` по
+  `Conn` вместо стековых буферов в `ProcessServerPacket`/`OnDemoPlayerSnapshot`.
+- **B4** — `SendInput`: один `CPacker` + `m_aNetClient[i].Send` без
+  `CMsgPacker`→`RepackMsg`→`SendMsg`; формат тот же, sixup через `protocol7`.
+- **B5** — Windows: `timeBeginPeriod(1)` в `CClient::Run` и `timeEndPeriod(1)`
+  на выходе.
+- **B6** — команда `bcl_net_stats` (`Con_BclNetStats`): пакеты/байты в секунду
+  от `net_stats()`, суммарно при первом вызове, текущий `PredictionMargin()`.
+- Проверено: A3 в основном уже есть (`OptimizerAllowRenderPos` в
+  players/trails/items/mod, FPS-fog-кулл в `maplayers.cpp` и `render_layer.cpp`);
+  A4: `vkCmdBindPipeline` уже кэширует последний pipeline.
+
+Осталось: **B2** адаптивный `PredictionMargin` (опция default 0), **A4**
+`present=-1000001004`/`OUT_OF_DATE` и staging по кадру, **A5** `OnPredict`,
+**A6** профиль/остальное.
+
+### Исходный план (детали)
 
 Цель: снизить стоимость кадра (CPU/GPU, стабильность frame time → FPS) и
 сетевые задержки/потери (интернет), не меняя протокол, поведение ввода,
