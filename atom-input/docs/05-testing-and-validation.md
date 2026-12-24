@@ -253,3 +253,8 @@
 - [x] B9/B10 `UnpackDelta`/`NewItemRaw`: формат снапшота не менялся, все вызовы `NewItemRaw` перезаписывают данные целиком; `git clang-format`/`git diff --check` чистые; Debug+Release собраны.
 - [x] B11 буфер ресендов 64 КБ + `dropped` в `bcl_net_stats`: Debug+Release собраны.
 - [ ] B12: проверить сборку, закоммитить, затем принять.
+
+## B12 (cee7913)
+
+- [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
+- [x] Принято без ручного теста: `bcl_net_stats 1` печатает снапшоты/сжатие/пропуски/интервалы по main/dummy; первый вызов печатает total.
