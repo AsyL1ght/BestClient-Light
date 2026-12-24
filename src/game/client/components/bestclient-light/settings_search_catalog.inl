@@ -135,6 +135,7 @@
 	{"Debug", SETTINGS_NAV_LEAF_BC_TOOLS, "Atom", &g_Config.m_BclAtomInputDebug, &g_Config.m_BclInputs},
 	{"Sub-Tick aiming", SETTINGS_NAV_LEAF_BC_TOOLS, "Inputs", &g_Config.m_ClSubTickAiming, nullptr},
 	{"Auto margin", SETTINGS_NAV_LEAF_BC_TOOLS, "Inputs", &g_Config.m_BclAutoMargin, nullptr},
+	{"Adaptive margin", SETTINGS_NAV_LEAF_BC_TOOLS, "Inputs", &g_Config.m_BclNetAdaptiveMargin, nullptr},
 
 	{"Snap Tap", SETTINGS_NAV_LEAF_BC_TOOLS, "Tools", &g_Config.m_BclSnapTap, nullptr},
 	{"Delay", SETTINGS_NAV_LEAF_BC_TOOLS, "Snap Tap", &g_Config.m_BclSnapTapDelay, &g_Config.m_BclSnapTap},

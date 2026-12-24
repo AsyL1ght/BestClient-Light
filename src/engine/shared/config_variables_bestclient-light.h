@@ -138,6 +138,8 @@ MACRO_CONFIG_INT(BclAtomInputPreInput, bcl_atom_input_preinput, 0, 0, 1, CFGFLAG
 MACRO_CONFIG_INT(BclAtomInputDebug, bcl_atom_input_debug, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show Atom input debug information (1 = periodic summary, 2 = also log state changes)")
 MACRO_CONFIG_INT(BclAtomInputHud, bcl_atom_input_hud, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show compact Atom input HUD overlay")
 MACRO_CONFIG_INT(BclAutoMargin, bcl_auto_margin, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Auto margin")
+// bestclient-light: adaptive network prediction margin (ping/jitter/resend based, opt-in)
+MACRO_CONFIG_INT(BclNetAdaptiveMargin, bcl_net_adaptive_margin, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Adaptive network prediction margin")
 
 // MuteOthers
 MACRO_CONFIG_INT(BclMuteOthersHook, bcl_mute_others_hook, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Mute hook sounds of other players")

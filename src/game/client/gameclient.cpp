@@ -3006,6 +3006,14 @@ bool CGameClient::IsAtomInputMode() const
 	return m_AtomInput.IsActive();
 }
 
+// bestclient-light: local player's latency reported by the server
+int CGameClient::LocalLatency() const
+{
+	if(!m_Snap.m_pLocalInfo)
+		return -1;
+	return m_Snap.m_pLocalInfo->m_Latency < 0 ? 0 : m_Snap.m_pLocalInfo->m_Latency;
+}
+
 bool CGameClient::IsSnapshotInputMode() const
 {
 	return IsCloudInputMode() || IsLightInputMode() || IsAzureInputMode() || IsAncientInputMode() || IsAtomInputMode();

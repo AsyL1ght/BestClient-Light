@@ -265,6 +265,7 @@ private:
 	int64_t m_LastRecvTime;
 	int64_t m_LastSendTime;
 	int64_t m_LastResendTime;
+	uint64_t m_NumResends = 0; // bestclient-light: total retransmitted chunks
 	bool m_ResendRequested;
 
 	char m_aErrorString[256];
@@ -337,6 +338,7 @@ public:
 
 	// Needed for GotProblems in NetClient
 	int64_t LastRecvTime() const { return m_LastRecvTime; }
+	uint64_t NumResends() const { return m_NumResends; } // bestclient-light
 	int64_t ConnectTime() const { return m_LastUpdateTime; }
 
 	int AckSequence() const { return m_Ack; }
@@ -644,6 +646,7 @@ public:
 	bool SocketIsBroken() const { return m_Socket != nullptr && net_udp_is_broken(m_Socket); }
 	int State();
 	const NETADDR *ServerAddress() const { return m_Connection.PeerAddress(); }
+	uint64_t ResendCount() const { return m_Connection.NumResends(); } // bestclient-light
 	void ConnectAddresses(const NETADDR **ppAddrs, int *pNumAddrs) const { m_Connection.ConnectAddresses(ppAddrs, pNumAddrs); }
 	bool GotProblems(int64_t MaxLatency) const;
 	const char *ErrorString() const;

@@ -739,6 +739,10 @@ Auto margin
 == 自动边距
 
 [BestClient Light]
+Adaptive margin
+== 自适应边距
+
+[BestClient Light]
 Snap Tap
 == Snap Tap
 

@@ -429,6 +429,7 @@ public:
 	virtual void OnWindowResize() = 0;
 
 	virtual int OnSnapInput(int *pData, bool Dummy, bool Force) = 0;
+	virtual int LocalLatency() const = 0; // bestclient-light: local player latency from snapshot (-1 if unknown)
 	virtual void PrepareInputForSend(int *pData, int Size, bool Dummy) = 0; // bestclient-light
 	virtual void OnDummySwap() = 0;
 	virtual void SendDummyInfo(bool Start) = 0;

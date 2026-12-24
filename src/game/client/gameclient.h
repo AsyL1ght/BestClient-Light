@@ -799,6 +799,7 @@ public:
 	void OnActivateEditor() override;
 	void OnDummySwap() override;
 	int OnSnapInput(int *pData, bool Dummy, bool Force) override;
+	int LocalLatency() const override; // bestclient-light
 	void PrepareInputForSend(int *pData, int Size, bool Dummy) override; // bestclient-light
 	void OnShutdown() override;
 	void OnEnterGame() override;

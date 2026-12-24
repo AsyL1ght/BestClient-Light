@@ -795,6 +795,10 @@ Auto margin
 == Автомаргин
 
 [BestClient Light]
+Adaptive margin
+== Адаптивный запас
+
+[BestClient Light]
 Snap Tap
 == Снап тап
 
