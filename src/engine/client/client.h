@@ -306,6 +306,25 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	uint64_t m_BclNetStatsPrevResends = 0;
 	uint64_t m_BclNetStatsPrevDropped = 0;
 
+	// bestclient-light: extended snapshot telemetry for `bcl_net_stats 1`
+	struct CBclNetSnapStats
+	{
+		uint64_t m_NumSnaps = 0;
+		uint64_t m_CompBytes = 0;
+		uint64_t m_RawBytes = 0;
+		uint64_t m_DeltaBytes = 0;
+		uint64_t m_SkippedTicks = 0;
+		uint64_t m_LateArrivals = 0;
+		uint64_t m_IntervalSumUs = 0;
+		uint64_t m_IntervalCount = 0;
+		int m_LastTick = -1;
+		int64_t m_LastTimeUs = 0;
+		void Reset() { *this = CBclNetSnapStats(); }
+	};
+	CBclNetSnapStats m_aBclNetSnapStats[NUM_DUMMIES];
+	CBclNetSnapStats m_aBclNetSnapStatsPrev[NUM_DUMMIES];
+	void UpdateBclNetSnapStats(int Conn, int GameTick, int CompBytes, int RawBytes, int DeltaBytes);
+
 	// bestclient-light: adaptive network prediction margin (bcl_net_adaptive_margin)
 	void UpdateAdaptiveMargin();
 	int m_NetAdaptiveMargin = -1;
