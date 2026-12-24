@@ -422,6 +422,7 @@ void CClient::SendInput()
 			// bestclient-light: pack input message in one pass (no CMsgPacker ->
 			// RepackMsg copy); same wire format as SendMsg(MSGFLAG_FLUSH).
 			CPacker Pack;
+			Pack.Reset();
 			const int MsgId = IsSixup() ? protocol7::NETMSG_INPUT : NETMSG_INPUT;
 			Pack.AddInt((MsgId << 1) | 1);
 			Pack.AddInt(m_aAckGameTick[i]);
