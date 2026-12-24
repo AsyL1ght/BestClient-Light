@@ -2420,10 +2420,8 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 
 					if(IsSixup())
 					{
-						// bestclient-light: persistent scratch buffer
-						CSnapshotBuffer &TmpTransSnapBuffer = m_aSnapshotTrans[Conn];
-						mem_copy(&TmpTransSnapBuffer, &TmpBuffer3, sizeof(TmpTransSnapBuffer));
-						AltSnapSize = GameClient()->TranslateSnap(&AltSnapBuffer, TmpTransSnapBuffer.AsSnapshot(), Conn, Dummy);
+						// bestclient-light: translate in place, the source is read-only (no 64 KB copy per snapshot)
+						AltSnapSize = GameClient()->TranslateSnap(&AltSnapBuffer, TmpBuffer3.AsSnapshot(), Conn, Dummy);
 					}
 					else
 					{
@@ -2944,7 +2942,7 @@ void CClient::OnDemoPlayerSnapshot(void *pData, int Size)
 
 	if(IsSixup())
 	{
-		AltSnapSize = GameClient()->TranslateSnap(&AltSnapBuffer, (CSnapshot *)pData, CONN_MAIN, false);
+		AltSnapSize = GameClient()->TranslateSnap(&AltSnapBuffer, (const CSnapshot *)pData, CONN_MAIN, false);
 		if(AltSnapSize < 0)
 		{
 			dbg_msg("sixup", "failed to translate snapshot. error=%d", AltSnapSize);

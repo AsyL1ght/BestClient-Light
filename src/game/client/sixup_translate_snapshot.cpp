@@ -9,7 +9,7 @@
 
 #include <game/client/gameclient.h>
 
-int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrcSeven, int Conn, bool Dummy)
+int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, const CSnapshot *pSnapSrcSeven, int Conn, bool Dummy)
 {
 	CSnapshotBuilder Builder;
 	Builder.Init();
@@ -21,10 +21,13 @@ int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrc
 	std::fill(std::begin(TranslationContext.m_apPlayerInfosRace), std::end(TranslationContext.m_apPlayerInfosRace), nullptr);
 
 	int SpectatorId = -3;
+	// bestclient-light: remember invalid items instead of mutating the source
+	// snapshot (InvalidateItem), so no temporary copy is needed.
+	bool aInvalid[CSnapshot::MAX_ITEMS] = {};
 
 	for(int i = 0; i < pSnapSrcSeven->NumItems(); i++)
 	{
-		const CSnapshotItem *pItem7 = (CSnapshotItem *)pSnapSrcSeven->GetItem(i);
+		const CSnapshotItem *pItem7 = pSnapSrcSeven->GetItem(i);
 		const int Size = pSnapSrcSeven->GetItemSize(i);
 		const int ItemType = pSnapSrcSeven->GetItemType(i);
 
@@ -66,7 +69,7 @@ int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrc
 				GetNetObjHandler7()->GetObjName(ItemType),
 				Size,
 				pItem7->Id());
-			pSnapSrcSeven->InvalidateItem(i);
+			aInvalid[i] = true;
 			continue;
 		}
 
@@ -159,6 +162,8 @@ int CGameClient::TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrc
 
 	for(int i = 0; i < pSnapSrcSeven->NumItems(); i++)
 	{
+		if(aInvalid[i])
+			continue;
 		const CSnapshotItem *pItem7 = pSnapSrcSeven->GetItem(i);
 		const int ItemType = pSnapSrcSeven->GetItemType(i);
 		const int Size = pSnapSrcSeven->GetItemSize(i);

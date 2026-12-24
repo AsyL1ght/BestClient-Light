@@ -228,7 +228,6 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	CSnapshotDeltaBuffer m_aSnapshotTmpDelta[NUM_DUMMIES];
 	CSnapshotBuffer m_aSnapshotTmp[NUM_DUMMIES];
 	CSnapshotBuffer m_aSnapshotAlt[NUM_DUMMIES];
-	CSnapshotBuffer m_aSnapshotTrans[NUM_DUMMIES];
 	CSnapshotBuffer m_aSnapshotSnapSeven[NUM_DUMMIES];
 
 	CSnapshotStorage::CHolder m_aDemorecSnapshotHolders[NUM_SNAPSHOT_TYPES];
