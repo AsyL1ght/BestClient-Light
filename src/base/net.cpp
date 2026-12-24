@@ -910,6 +910,24 @@ static int priv_net_create_socket(int domain, int type, const NETADDR *bindaddr)
 	return sock;
 }
 
+// bestclient-light: ask the kernel for larger UDP socket buffers so bursts of
+// snapshots/input are less likely to be dropped during frame-time spikes.
+// Best-effort: failures (e.g. capped platforms) are silently ignored.
+static void net_udp_tune_buffers(int Socket)
+{
+	static const int s_aBufferSizes[] = {1 << 20, 512 << 10, 256 << 10, 128 << 10, 64 << 10};
+	for(const int Size : s_aBufferSizes)
+	{
+		if(setsockopt(Socket, SOL_SOCKET, SO_RCVBUF, (const char *)&Size, sizeof(Size)) == 0)
+			break;
+	}
+	for(const int Size : s_aBufferSizes)
+	{
+		if(setsockopt(Socket, SOL_SOCKET, SO_SNDBUF, (const char *)&Size, sizeof(Size)) == 0)
+			break;
+	}
+}
+
 NETSOCKET net_udp_create(NETADDR bindaddr)
 {
 	NETSOCKET sock = (NETSOCKET_INTERNAL *)malloc(sizeof(*sock));
@@ -933,6 +951,9 @@ NETSOCKET net_udp_create(NETADDR bindaddr)
 					log_error("net", "Setting SO_BROADCAST on IPv4 failed (%s)", net_error_message().c_str());
 				}
 			}
+
+			// bestclient-light: larger socket buffers
+			net_udp_tune_buffers(socket);
 
 			// Set DSCP/TOS
 			{
@@ -977,6 +998,9 @@ NETSOCKET net_udp_create(NETADDR bindaddr)
 					log_error("net", "Setting SO_BROADCAST on IPv6 failed (%s)", net_error_message().c_str());
 				}
 			}
+
+			// bestclient-light: larger socket buffers
+			net_udp_tune_buffers(socket);
 
 			// Set DSCP/TOS
 			// TODO: setting IP_TOS on ipv6 with setsockopt is not supported on Windows, see https://github.com/ddnet/ddnet/issues/7605

@@ -401,8 +401,11 @@ void CRenderLayerTile::RenderTileLayer(const ColorRGBA &Color, const CRenderLaye
 			else
 			{
 				// create the indice buffers we want to draw
-				std::vector<char *> vpIndexOffsets;
-				std::vector<unsigned int> vDrawCounts;
+				// bestclient-light: reuse scratch buffers across frames
+				static std::vector<char *> vpIndexOffsets;
+				static std::vector<unsigned int> vDrawCounts;
+				vpIndexOffsets.clear();
+				vDrawCounts.clear();
 
 				unsigned long long Reserve = Y1 - Y0 + 1;
 

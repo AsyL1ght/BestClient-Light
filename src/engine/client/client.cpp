@@ -26,6 +26,12 @@
 #include <base/time.h>
 #include <base/windows.h>
 
+#if defined(CONF_FAMILY_WINDOWS)
+// bestclient-light: timeBeginPeriod for precise socket-wait deadlines
+#include <windows.h>
+#include <mmsystem.h>
+#endif
+
 #include <engine/config.h>
 #include <engine/console.h>
 #include <engine/discord.h>
@@ -413,11 +419,14 @@ void CClient::SendInput()
 			dbg_assert(Size <= (int)sizeof(m_aInputs[i][RingSlot].m_aData), "input size exceeds send buffer");
 			GameClient()->PrepareInputForSend(m_aInputs[i][RingSlot].m_aData, Size, Dummy);
 
-			// pack input
-			CMsgPacker Msg(NETMSG_INPUT, true);
-			Msg.AddInt(m_aAckGameTick[i]);
-			Msg.AddInt(InputTick);
-			Msg.AddInt(Size);
+			// bestclient-light: pack input message in one pass (no CMsgPacker ->
+			// RepackMsg copy); same wire format as SendMsg(MSGFLAG_FLUSH).
+			CPacker Pack;
+			const int MsgId = IsSixup() ? protocol7::NETMSG_INPUT : NETMSG_INPUT;
+			Pack.AddInt((MsgId << 1) | 1);
+			Pack.AddInt(m_aAckGameTick[i]);
+			Pack.AddInt(InputTick);
+			Pack.AddInt(Size);
 
 			m_aInputs[i][RingSlot].m_Tick = InputTick;
 			m_aInputs[i][RingSlot].m_PredictedTime = m_PredictedTime.Get(Now);
@@ -446,17 +455,26 @@ void CClient::SendInput()
 				if(k == FlagsOffset && IsSixup())
 				{
 					int PlayerFlags = m_aInputs[i][RingSlot].m_aData[k];
-					Msg.AddInt(PlayerFlags_SixToSeven(PlayerFlags));
+					Pack.AddInt(PlayerFlags_SixToSeven(PlayerFlags));
 				}
 				else
 				{
-					Msg.AddInt(m_aInputs[i][RingSlot].m_aData[k]);
+					Pack.AddInt(m_aInputs[i][RingSlot].m_aData[k]);
 				}
 			}
 
 			m_aCurrentInput[i] = (m_aCurrentInput[i] + 1) % INPUT_RING_SIZE;
 
-			SendMsg(i, &Msg, MSGFLAG_FLUSH);
+			if(State() != IClient::STATE_OFFLINE)
+			{
+				CNetChunk Packet;
+				mem_zero(&Packet, sizeof(Packet));
+				Packet.m_ClientId = 0;
+				Packet.m_pData = Pack.Data();
+				Packet.m_DataSize = Pack.Size();
+				Packet.m_Flags = NETSENDFLAG_FLUSH;
+				m_aNetClient[i].Send(&Packet);
+			}
 			// ugly workaround for dummy. we need to send input with dummy to prevent
 			// prediction time resets. but if we do it too often, then it's
 			// impossible to use grenade with frozen dummy that gets hammered...
@@ -2299,8 +2317,9 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 				if((NumParts < CSnapshot::MAX_PARTS && m_aSnapshotParts[Conn] == (((uint64_t)(1) << NumParts) - 1)) ||
 					(NumParts == CSnapshot::MAX_PARTS && m_aSnapshotParts[Conn] == std::numeric_limits<uint64_t>::max()))
 				{
-					CSnapshotDeltaBuffer TmpBuffer2;
-					CSnapshotBuffer TmpBuffer3;
+					// bestclient-light: reuse persistent scratch buffers
+					CSnapshotDeltaBuffer &TmpBuffer2 = m_aSnapshotTmpDelta[Conn];
+					CSnapshotBuffer &TmpBuffer3 = m_aSnapshotTmp[Conn];
 
 					// reset snapshotting
 					m_aSnapshotParts[Conn] = 0;
@@ -2386,11 +2405,13 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 
 					// create a verified and unpacked snapshot
 					int AltSnapSize = -1;
-					CSnapshotBuffer AltSnapBuffer;
+					// bestclient-light: persistent scratch buffer
+					CSnapshotBuffer &AltSnapBuffer = m_aSnapshotAlt[Conn];
 
 					if(IsSixup())
 					{
-						CSnapshotBuffer TmpTransSnapBuffer;
+						// bestclient-light: persistent scratch buffer
+						CSnapshotBuffer &TmpTransSnapBuffer = m_aSnapshotTrans[Conn];
 						mem_copy(&TmpTransSnapBuffer, &TmpBuffer3, sizeof(TmpTransSnapBuffer));
 						AltSnapSize = GameClient()->TranslateSnap(&AltSnapBuffer, TmpTransSnapBuffer.AsSnapshot(), Conn, Dummy);
 					}
@@ -2412,7 +2433,8 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 					{
 						GameClient()->ProcessDemoSnapshot(TmpBuffer3.AsSnapshot());
 
-						CSnapshotBuffer SnapSeven;
+						// bestclient-light: persistent scratch buffer
+						CSnapshotBuffer &SnapSeven = m_aSnapshotSnapSeven[Conn];
 						int DemoSnapSize = SnapSize;
 						if(IsSixup())
 						{
@@ -2906,7 +2928,8 @@ void CClient::OnDemoPlayerSnapshot(void *pData, int Size)
 	m_aPrevGameTick[0] = pInfo->m_PreviousTick;
 
 	// create a verified and unpacked snapshot
-	CSnapshotBuffer AltSnapBuffer;
+	// bestclient-light: persistent scratch buffer
+	CSnapshotBuffer &AltSnapBuffer = m_aSnapshotAlt[CONN_MAIN];
 	int AltSnapSize;
 
 	if(IsSixup())
@@ -3335,6 +3358,10 @@ void CClient::InitInterfaces()
 
 void CClient::Run()
 {
+	// bestclient-light: 1 ms timer resolution for precise wait deadlines
+#if defined(CONF_FAMILY_WINDOWS)
+	timeBeginPeriod(1);
+#endif
 	m_LocalStartTime = m_GlobalStartTime = time_get();
 	m_aSnapshotParts[0] = 0;
 	m_aSnapshotParts[1] = 0;
@@ -3761,6 +3788,11 @@ void CClient::Run()
 
 	// shutdown text render while graphics are still available
 	m_pTextRender->Shutdown();
+
+	// bestclient-light: restore timer resolution
+#if defined(CONF_FAMILY_WINDOWS)
+	timeEndPeriod(1);
+#endif
 }
 
 bool CClient::InitNetworkClient(char *pError, size_t ErrorSize)
@@ -3904,6 +3936,28 @@ void CClient::Con_Ping(IConsole::IResult *pResult, void *pUserData)
 	CMsgPacker Msg(NETMSG_PING, true);
 	pSelf->SendMsg(CONN_MAIN, &Msg, MSGFLAG_FLUSH);
 	pSelf->m_PingStartTime = time_get();
+}
+
+// bestclient-light
+void CClient::Con_BclNetStats(IConsole::IResult *pResult, void *pUserData)
+{
+	CClient *pSelf = (CClient *)pUserData;
+	NETSTATS Cur = {};
+	net_stats(&Cur);
+	const auto Now = time_get_nanoseconds();
+	const double Secs = pSelf->m_BclNetStatsTime.count() != 0 ? std::chrono::duration<double>(Now - pSelf->m_BclNetStatsTime).count() : 0.0;
+	char aBuf[256];
+	const uint64_t SentPackets = Cur.sent_packets - pSelf->m_BclNetStatsPrev.sent_packets;
+	const uint64_t SentBytes = Cur.sent_bytes - pSelf->m_BclNetStatsPrev.sent_bytes;
+	const uint64_t RecvPackets = Cur.recv_packets - pSelf->m_BclNetStatsPrev.recv_packets;
+	const uint64_t RecvBytes = Cur.recv_bytes - pSelf->m_BclNetStatsPrev.recv_bytes;
+	if(Secs > 0.001)
+		str_format(aBuf, sizeof(aBuf), "send=%" PRIu64 " pkt/s %" PRIu64 " B/s | recv=%" PRIu64 " pkt/s %" PRIu64 " B/s | prediction_margin=%d ms", (uint64_t)(SentPackets / Secs), (uint64_t)(SentBytes / Secs), (uint64_t)(RecvPackets / Secs), (uint64_t)(RecvBytes / Secs), pSelf->PredictionMargin());
+	else
+		str_format(aBuf, sizeof(aBuf), "total send=%" PRIu64 " pkt %" PRIu64 " B | recv=%" PRIu64 " pkt %" PRIu64 " B | prediction_margin=%d ms", Cur.sent_packets, Cur.sent_bytes, Cur.recv_packets, Cur.recv_bytes, pSelf->PredictionMargin());
+	pSelf->m_pConsole->Print(IConsole::OUTPUT_LEVEL_STANDARD, "netstats", aBuf);
+	pSelf->m_BclNetStatsPrev = Cur;
+	pSelf->m_BclNetStatsTime = Now;
 }
 
 void CClient::ConNetReset(IConsole::IResult *pResult, void *pUserData)
@@ -4847,6 +4901,8 @@ void CClient::RegisterCommands()
 	m_pConsole->Register("connect", "r[host|ip]", CFGFLAG_CLIENT, Con_Connect, this, "Connect to the specified host/ip");
 	m_pConsole->Register("disconnect", "", CFGFLAG_CLIENT, Con_Disconnect, this, "Disconnect from the server");
 	m_pConsole->Register("ping", "", CFGFLAG_CLIENT, Con_Ping, this, "Ping the current server");
+	// bestclient-light
+	m_pConsole->Register("bcl_net_stats", "", CFGFLAG_CLIENT, Con_BclNetStats, this, "Print network traffic since the previous call");
 	m_pConsole->Register("screenshot", "", CFGFLAG_CLIENT | CFGFLAG_STORE, Con_Screenshot, this, "Take a screenshot");
 	m_pConsole->Register("net_reset", "", CFGFLAG_CLIENT, ConNetReset, this, "Rebinds the client's listening address and port");
 

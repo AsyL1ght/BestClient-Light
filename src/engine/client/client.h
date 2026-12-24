@@ -223,6 +223,14 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	char m_aaSnapshotIncomingData[NUM_DUMMIES][CSnapshot::MAX_SIZE];
 	int m_aSnapshotIncomingDataSize[NUM_DUMMIES] = {0, 0};
 
+	// bestclient-light: reusable snapshot scratch buffers (were ~320 KB on the
+	// stack on every received snapshot / packet assembly).
+	CSnapshotDeltaBuffer m_aSnapshotTmpDelta[NUM_DUMMIES];
+	CSnapshotBuffer m_aSnapshotTmp[NUM_DUMMIES];
+	CSnapshotBuffer m_aSnapshotAlt[NUM_DUMMIES];
+	CSnapshotBuffer m_aSnapshotTrans[NUM_DUMMIES];
+	CSnapshotBuffer m_aSnapshotSnapSeven[NUM_DUMMIES];
+
 	CSnapshotStorage::CHolder m_aDemorecSnapshotHolders[NUM_SNAPSHOT_TYPES];
 	CSnapshotBuffer m_aaDemorecSnapshotData[NUM_SNAPSHOT_TYPES][2];
 
@@ -292,6 +300,10 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	NETSTATS m_NetstatsPrev = {};
 	NETSTATS m_NetstatsCurrent = {};
 	std::chrono::nanoseconds m_NetstatsLastUpdate = std::chrono::nanoseconds(0);
+
+	// bestclient-light: bcl_net_stats console command
+	NETSTATS m_BclNetStatsPrev = {};
+	std::chrono::nanoseconds m_BclNetStatsTime = std::chrono::nanoseconds(0);
 
 	// For DummyName function
 	char m_aAutomaticDummyName[MAX_NAME_LENGTH];
@@ -462,6 +474,7 @@ public:
 	static void Con_DemoSpeed(IConsole::IResult *pResult, void *pUserData);
 	static void Con_Minimize(IConsole::IResult *pResult, void *pUserData);
 	static void Con_Ping(IConsole::IResult *pResult, void *pUserData);
+	static void Con_BclNetStats(IConsole::IResult *pResult, void *pUserData); // bestclient-light
 	static void ConNetReset(IConsole::IResult *pResult, void *pUserData);
 	static void Con_Screenshot(IConsole::IResult *pResult, void *pUserData);
 
