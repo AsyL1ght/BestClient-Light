@@ -742,13 +742,10 @@ void CSnapshotStorage::PurgeUntil(int Tick)
 		if(pHolder->m_Tick >= Tick)
 			return; // no more to remove
 
-		// did we come to the end of the list?
-		if(!pNext)
-			break;
-
 		// bestclient-light: unlink and recycle instead of freeing
 		m_pFirst = pNext;
-		pNext->m_pPrev = nullptr;
+		if(pNext)
+			pNext->m_pPrev = nullptr;
 		pHolder->m_pPrev = nullptr;
 		pHolder->m_pNext = m_pFree;
 		m_pFree = pHolder;
@@ -756,7 +753,6 @@ void CSnapshotStorage::PurgeUntil(int Tick)
 	}
 
 	// no more snapshots in storage
-	m_pFirst = nullptr;
 	m_pLast = nullptr;
 }
 
