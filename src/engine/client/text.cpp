@@ -337,6 +337,8 @@ private:
 	size_t m_TextureDimension = INITIAL_ATLAS_DIMENSION;
 	// bestclient-light: bumped whenever atlas content/UVs are invalidated
 	uint32_t m_AtlasVersion = 0;
+	// bestclient-light: bumped whenever a face used for text lookup changes
+	uint32_t m_FaceVersion = 0;
 	// Keep the full texture data, because OpenGL doesn't provide texture copying
 	uint8_t *m_apTextureData[NUM_FONT_TEXTURES];
 	CAtlas m_TextureAtlas;
@@ -660,6 +662,7 @@ public:
 
 	bool SetDefaultFaceByName(const char *pFamilyName)
 	{
+		const FT_Face OldFace = m_DefaultFace;
 		m_DefaultFace = GetFaceByName(pFamilyName);
 		if(!m_DefaultFace)
 		{
@@ -667,15 +670,22 @@ public:
 			{
 				m_DefaultFace = m_vFtFaces.front();
 			}
+			if(m_DefaultFace != OldFace)
+				m_FaceVersion++;
 			log_error("textrender", "The default font face '%s' could not be found", pFamilyName);
 			return false;
 		}
+		if(m_DefaultFace != OldFace)
+			m_FaceVersion++;
 		return true;
 	}
 
 	bool SetIconFaceByName(const char *pFamilyName)
 	{
+		const FT_Face OldFace = m_IconFace;
 		m_IconFace = GetFaceByName(pFamilyName);
+		if(m_IconFace != OldFace)
+			m_FaceVersion++;
 		if(!m_IconFace)
 		{
 			log_error("textrender", "The icon font face '%s' could not be found", pFamilyName);
@@ -698,6 +708,7 @@ public:
 			return true;
 		}
 		m_vFallbackFaces.push_back(Face);
+		m_FaceVersion++;
 		return true;
 	}
 
@@ -707,6 +718,7 @@ public:
 		if(m_VariantFace != Face)
 		{
 			m_VariantFace = Face;
+			m_FaceVersion++;
 			Clear(); // rebuild atlas after changing variant font
 			if(!Face && pFamilyName != nullptr)
 			{
@@ -719,14 +731,20 @@ public:
 
 	void SetFontPreset(EFontPreset FontPreset)
 	{
+		FT_Face NewFace = nullptr;
 		switch(FontPreset)
 		{
 		case EFontPreset::DEFAULT_FONT:
-			m_SelectedFace = nullptr;
+			NewFace = nullptr;
 			break;
 		case EFontPreset::ICON_FONT:
-			m_SelectedFace = m_IconFace;
+			NewFace = m_IconFace;
 			break;
+		}
+		if(m_SelectedFace != NewFace)
+		{
+			m_SelectedFace = NewFace;
+			m_FaceVersion++;
 		}
 	}
 
@@ -871,6 +889,12 @@ public:
 	uint32_t AtlasVersion() const
 	{
 		return m_AtlasVersion;
+	}
+
+	// bestclient-light
+	uint32_t FaceVersion() const
+	{
+		return m_FaceVersion;
 	}
 
 	IGraphics::CTextureHandle Texture(size_t TextureIndex) const
@@ -1040,6 +1064,7 @@ class CTextRender : public IEngineTextRender
 	};
 	EFontPreset m_CurrentFontPreset = EFontPreset::DEFAULT_FONT;
 	uint32_t m_TextCacheAtlasVersion = 0;
+	uint32_t m_TextCacheFaceVersion = 0;
 	std::vector<STextCacheEntry> m_vTextCache;
 	size_t m_TextCacheNext = 0;
 
@@ -1246,6 +1271,7 @@ public:
 		m_vTextCache.clear();
 		m_TextCacheNext = 0;
 		m_TextCacheAtlasVersion = 0;
+		m_TextCacheFaceVersion = 0;
 		for(auto *pTextCont : m_vpTextContainers)
 			delete pTextCont;
 		m_vpTextContainers.clear();
@@ -1560,10 +1586,12 @@ public:
 		}
 
 		const uint32_t AtlasVersion = m_pGlyphMap->AtlasVersion();
-		if(AtlasVersion != m_TextCacheAtlasVersion)
+		const uint32_t FaceVersion = m_pGlyphMap->FaceVersion();
+		if(AtlasVersion != m_TextCacheAtlasVersion || FaceVersion != m_TextCacheFaceVersion)
 		{
 			ClearTextCache();
 			m_TextCacheAtlasVersion = AtlasVersion;
+			m_TextCacheFaceVersion = FaceVersion;
 		}
 
 		for(auto &Entry : m_vTextCache)
