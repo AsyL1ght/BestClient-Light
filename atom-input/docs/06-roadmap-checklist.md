@@ -193,3 +193,9 @@
 - [x] `487bd04` исправление метрик `bcl_net_stats 1`: `m_SkippedSnaps` — пропущенные снапшоты сверх 2-тикового шага (`Diff > 2` → `(Diff-1)/2`); `late` — интервал > 1.5× игрового времени `Diff` тиков; `m_aBclNetSnapPrevTime` + обновление prev-статистики при каждом вызове `bcl_net_stats` (включая без `1`), чтобы первый verbose-вызов не делил накопленное на 21 с. Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
 - [x] Установлено в D: 2026-12-24 при закрытой игре, без бэкапов: SHA256 `B7A092AAD149AF81B7BE6AFA88F073EE0BB11EBC30247D09CA51EB3B19C75647`, 7 950 848 Б; `*.bak-*` в D: 0.
 - [ ] Повторить замеры `bcl_net_stats 1` / J4/J5 на демке/сервере (после B12b).
+
+
+## Linux-сборка Arch (2026-12-24)
+
+- [x] Собрано в GitHub Actions (временная ветка, удалена): run `51636372794`, artifact `17788923389`; `-DDISCORD=ON -DDISCORD_DYNAMIC=ON -DVULKAN=ON -DWEBSOCKETS=OFF`, `package_default`; RPATH в бинарнике исправлен на `$ORIGIN`, архив перепакован с сохранением прав.
+- [x] Результат в `BestClient-Light\build-linux-arch\`: zip 45 822 821 Б SHA256 `8CC6897E53FE30554BA9FF5EB05177C822B427BAE462C469720DCB9913AAAD48`, tar.xz 45 810 268 Б SHA256 `3E78DF3D5702531E33C897692DB8ED25F13E0BEFF97A6B219A2CE739236252AF`, `DDNet` SHA256 `C5955E878A0E51D9ADE8B68B01FC6D32F86C0EC3398EFB2A45A3BFFD811E34C4`; ELF проверен (нужен `discord_game_sdk.so` только через dlopen, RUNPATH `$ORIGIN`); на Arch не запускалось.

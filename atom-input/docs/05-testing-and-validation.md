@@ -271,3 +271,10 @@
 
 - [x] Debug+Release собраны, `git clang-format --diff HEAD` и `git diff --check` чистые.
 - [x] Принято без ручного теста: `bcl_net_stats 1` печатает снапшоты/сжатие/пропуски/интервалы по main/dummy; первый вызов печатает total.
+
+
+## J9. Linux-сборка для Arch (принято по проверке артефактов, запуск на Arch не выполнялся)
+
+- [x] Временный CI на форке (`archlinux:latest`, run `51636372794`), артефакт `17788923389` скачан одним resumable-потоком; временная ветка и workflow удалены.
+- [x] Первая сборка (`17784708966`) отбракована из-за абсолютного NEEDED/RUNPATH на `/src/...` (DISCORD без `DISCORD_DYNAMIC`); повторная с `-DDISCORD_DYNAMIC=ON`, RPATH исправлен на `$ORIGIN`, размер `DDNet` 11 981 592 Б не изменён.
+- [x] Проверено: `DT_NEEDED` без `/src` и без `discord_game_sdk.so`; `RUNPATH $ORIGIN`; zip CRC ок; tar 992 файла + 36 каталогов, права `755` на `DDNet`/updater, SHA256 из tar совпадают; итоговые хэши в README/06/08; установка в D: не производилась.
