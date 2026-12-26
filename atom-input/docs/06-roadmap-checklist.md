@@ -199,3 +199,11 @@
 
 - [x] Собрано в GitHub Actions (временная ветка, удалена): run `51636372794`, artifact `17788923389`; `-DDISCORD=ON -DDISCORD_DYNAMIC=ON -DVULKAN=ON -DWEBSOCKETS=OFF`, `package_default`; RPATH в бинарнике исправлен на `$ORIGIN`, архив перепакован с сохранением прав.
 - [x] Результат в `BestClient-Light\build-linux-arch\`: zip 45 822 821 Б SHA256 `8CC6897E53FE30554BA9FF5EB05177C822B427BAE462C469720DCB9913AAAD48`, tar.xz 45 810 268 Б SHA256 `3E78DF3D5702531E33C897692DB8ED25F13E0BEFF97A6B219A2CE739236252AF`, `DDNet` SHA256 `C5955E878A0E51D9ADE8B68B01FC6D32F86C0EC3398EFB2A45A3BFFD811E34C4`; ELF проверен (нужен `discord_game_sdk.so` только через dlopen, RUNPATH `$ORIGIN`); на Arch не запускалось.
+
+## Аудит-исправления (2026-12-26)
+
+- [x] Утечка `PurgeUntil` (последний holder) — `bbdf36f`.
+- [x] Инвалидация кэша текста по `FaceVersion` при смене лица/пресета — `9a57089`.
+- [x] `scripts/build_client_debug.bat` ищет VS через `vswhere.exe` — `0d9e139`.
+- [x] `NewItemRaw`: контракт проверен, все вызовы пишут данные целиком — бага нет.
+- [x] Debug+Release собраны, форматирование чистое.

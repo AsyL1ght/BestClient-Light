@@ -33,8 +33,10 @@
 
 ## Сборка
 
-Скрипт-обёртка (не зависит от захардкоженного в `scripts/build_client_debug.bat`
-пути `E:\visual-studio`): `atom-input/scripts/build-client.ps1`.
+Скрипт-обёртка: `atom-input/scripts/build-client.ps1`. `scripts/build_client_debug.bat`
+в репозитории также исправлен (`0d9e139`): путь к Visual Studio теперь ищется через
+`vswhere.exe` (с запасными путями Common), захардкоженный `E:\visual-studio`
+убран.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\AsyL1ght\Documents\atom-input\scripts\build-client.ps1" `

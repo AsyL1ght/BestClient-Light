@@ -278,3 +278,10 @@
 - [x] Временный CI на форке (`archlinux:latest`, run `51636372794`), артефакт `17788923389` скачан одним resumable-потоком; временная ветка и workflow удалены.
 - [x] Первая сборка (`17784708966`) отбракована из-за абсолютного NEEDED/RUNPATH на `/src/...` (DISCORD без `DISCORD_DYNAMIC`); повторная с `-DDISCORD_DYNAMIC=ON`, RPATH исправлен на `$ORIGIN`, размер `DDNet` 11 981 592 Б не изменён.
 - [x] Проверено: `DT_NEEDED` без `/src` и без `discord_game_sdk.so`; `RUNPATH $ORIGIN`; zip CRC ок; tar 992 файла + 36 каталогов, права `755` на `DDNet`/updater, SHA256 из tar совпадают; итоговые хэши в README/06/08; установка в D: не производилась.
+
+## J10. Исправления по аудиту (принято без ручного теста)
+
+- [x] `PurgeUntil` возвращает в пул и последний просроченный holder (`bbdf36f`); Debug+Release собраны.
+- [x] `Text()` учитывает `FaceVersion` (`9a57089`): `SetCustomFace`/пресеты/fallback инвалидируют кэш текста; Debug+Release собраны.
+- [x] `build_client_debug.bat`: поиск VS через `vswhere` (`0d9e139`), `vswhere` возвращает `C:\Program Files\Microsoft Visual Studio\18\Community`.
+- [x] `NewItemRaw`: все три вызова (NewItem, UnpackDelta, AddExtendedItemType) записывают все `Size` байт — бага нет.
