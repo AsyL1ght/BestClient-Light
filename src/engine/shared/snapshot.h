@@ -146,15 +146,21 @@ public:
 
 		CSnapshot *m_pSnap;
 		CSnapshot *m_pAltSnap;
+
+		// bestclient-light: pooled buffers keep their capacity across snapshots
+		size_t m_SnapCapacity;
+		size_t m_AltSnapCapacity;
 	};
 
 	CHolder *m_pFirst;
 	CHolder *m_pLast;
+	CHolder *m_pFree; // bestclient-light: recycled holders and buffers
 
 	CSnapshotStorage() { Init(); }
-	~CSnapshotStorage() { PurgeAll(); }
+	~CSnapshotStorage() { FreePool(); }
 	void Init();
 	void PurgeAll();
+	void FreePool();
 	void PurgeUntil(int Tick);
 	void Add(int Tick, int64_t Tagtime, size_t DataSize, const void *pData, size_t AltDataSize, const void *pAltData);
 	int Get(int Tick, int64_t *pTagtime, const CSnapshot **ppData, const CSnapshot **ppAltData) const;
@@ -189,11 +195,13 @@ public:
 	void Init7(const CSnapshot *pSnapshot);
 
 	bool NewItem(int Type, int Id, const void *pData, int Size);
+	// Returns uninitialized item data (bestclient-light): write all Size bytes.
 	void *NewItemRaw(int Type, int Id, int Size);
 
 	CSnapshotItem *GetItem(int Index);
 	int GetItemSize(int Index) const;
 	int *GetItemData(int Index);
+	int NumItems() const { return m_NumItems; }
 	std::optional<int> FindItemIndexByKey(int Key);
 
 	int FinishIfNoDroppedItems(CSnapshotBuffer *pSnapData);

@@ -739,6 +739,10 @@ Auto margin
 == 自动边距
 
 [BestClient Light]
+Adaptive margin
+== 自适应边距
+
+[BestClient Light]
 Snap Tap
 == Snap Tap
 
@@ -1609,3 +1613,107 @@ Type to search settings
 [BestClient Light]
 Element
 == 元素
+
+[BestClient Light]
+Atom
+== 原子
+
+[BestClient Light]
+Atom input others
+== 原子输入其他玩家
+
+[BestClient Light]
+Adaptation
+== 自适应
+
+[BestClient Light]
+Safety
+== 安全
+
+[BestClient Light]
+Debug
+== 调试
+
+[BestClient Light]
+Prediction offset
+== 预测偏移
+
+[BestClient Light]
+Dummy offset
+== 假人偏移
+
+[BestClient Light]
+Others offset
+== 其他玩家偏移
+
+[BestClient Light]
+Hook logic
+== 钩子逻辑
+
+[BestClient Light]
+Hook amount
+== 钩子偏移
+
+[BestClient Light]
+Wait for preinput
+== 等待预输入
+
+[BestClient Light]
+Accel damping
+== 加速度抑制
+
+[BestClient Light]
+Error feedback
+== 误差反馈
+
+[BestClient Light]
+Turn damping
+== 转向抑制
+
+[BestClient Light]
+Turn damping X
+== X 轴转向抑制
+
+[BestClient Light]
+Frozen damping
+== 冻结抑制
+
+[BestClient Light]
+State smoothing
+== 状态平滑
+
+[BestClient Light]
+Interpolation
+== 插值
+
+[BestClient Light]
+Linear
+== 线性
+
+[BestClient Light]
+Cubic
+== 三次
+
+[BestClient Light]
+Smooth
+== 平滑
+
+[BestClient Light]
+Hermite
+== 埃尔米特
+
+[BestClient Light]
+HUD overlay
+== HUD 叠加层
+
+[BestClient Light]
+Cautious
+== 谨慎
+
+[BestClient Light]
+Balanced
+== 平衡
+
+[BestClient Light]
+Aggressive
+== 激进

@@ -19,9 +19,12 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <string>
 #include <tuple>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 using namespace std::chrono_literals;
@@ -332,6 +335,10 @@ private:
 	IGraphics::CTextureHandle m_aTextures[NUM_FONT_TEXTURES];
 	// Width and height are the same, all font textures have the same dimensions
 	size_t m_TextureDimension = INITIAL_ATLAS_DIMENSION;
+	// bestclient-light: bumped whenever atlas content/UVs are invalidated
+	uint32_t m_AtlasVersion = 0;
+	// bestclient-light: bumped whenever a face used for text lookup changes
+	uint32_t m_FaceVersion = 0;
 	// Keep the full texture data, because OpenGL doesn't provide texture copying
 	uint8_t *m_apTextureData[NUM_FONT_TEXTURES];
 	CAtlas m_TextureAtlas;
@@ -406,6 +413,8 @@ private:
 		m_TextureAtlas.IncreaseDimension(NewTextureDimension);
 
 		m_TextureDimension = NewTextureDimension;
+		// bestclient-light: UVs of cached text containers refer to the old atlas
+		m_AtlasVersion++;
 
 		UploadTextures();
 		return true;
@@ -653,6 +662,7 @@ public:
 
 	bool SetDefaultFaceByName(const char *pFamilyName)
 	{
+		const FT_Face OldFace = m_DefaultFace;
 		m_DefaultFace = GetFaceByName(pFamilyName);
 		if(!m_DefaultFace)
 		{
@@ -660,15 +670,22 @@ public:
 			{
 				m_DefaultFace = m_vFtFaces.front();
 			}
+			if(m_DefaultFace != OldFace)
+				m_FaceVersion++;
 			log_error("textrender", "The default font face '%s' could not be found", pFamilyName);
 			return false;
 		}
+		if(m_DefaultFace != OldFace)
+			m_FaceVersion++;
 		return true;
 	}
 
 	bool SetIconFaceByName(const char *pFamilyName)
 	{
+		const FT_Face OldFace = m_IconFace;
 		m_IconFace = GetFaceByName(pFamilyName);
+		if(m_IconFace != OldFace)
+			m_FaceVersion++;
 		if(!m_IconFace)
 		{
 			log_error("textrender", "The icon font face '%s' could not be found", pFamilyName);
@@ -691,6 +708,7 @@ public:
 			return true;
 		}
 		m_vFallbackFaces.push_back(Face);
+		m_FaceVersion++;
 		return true;
 	}
 
@@ -700,6 +718,7 @@ public:
 		if(m_VariantFace != Face)
 		{
 			m_VariantFace = Face;
+			m_FaceVersion++;
 			Clear(); // rebuild atlas after changing variant font
 			if(!Face && pFamilyName != nullptr)
 			{
@@ -712,14 +731,20 @@ public:
 
 	void SetFontPreset(EFontPreset FontPreset)
 	{
+		FT_Face NewFace = nullptr;
 		switch(FontPreset)
 		{
 		case EFontPreset::DEFAULT_FONT:
-			m_SelectedFace = nullptr;
+			NewFace = nullptr;
 			break;
 		case EFontPreset::ICON_FONT:
-			m_SelectedFace = m_IconFace;
+			NewFace = m_IconFace;
 			break;
+		}
+		if(m_SelectedFace != NewFace)
+		{
+			m_SelectedFace = NewFace;
+			m_FaceVersion++;
 		}
 	}
 
@@ -733,6 +758,8 @@ public:
 
 		m_TextureAtlas.Clear(m_TextureDimension);
 		m_Glyphs.clear();
+		// bestclient-light: cached text containers reference wiped glyph UVs
+		m_AtlasVersion++;
 	}
 
 	const SGlyph *GetGlyph(int Chr, int FontSize)
@@ -856,6 +883,18 @@ public:
 	size_t TextureDimension() const
 	{
 		return m_TextureDimension;
+	}
+
+	// bestclient-light
+	uint32_t AtlasVersion() const
+	{
+		return m_AtlasVersion;
+	}
+
+	// bestclient-light
+	uint32_t FaceVersion() const
+	{
+		return m_FaceVersion;
 	}
 
 	IGraphics::CTextureHandle Texture(size_t TextureIndex) const
@@ -1004,6 +1043,42 @@ class CTextRender : public IEngineTextRender
 	ColorRGBA m_Color;
 	ColorRGBA m_OutlineColor;
 	ColorRGBA m_SelectionColor;
+
+	// bestclient-light: cache for ITextRender::Text() calls to avoid recreating
+	// and re-uploading one-time-use text containers every frame.
+	enum
+	{
+		TEXT_CACHE_SIZE = 256,
+	};
+	struct STextCacheEntry
+	{
+		float m_X = 0.0f;
+		float m_Y = 0.0f;
+		float m_FontSize = 0.0f;
+		float m_LineWidth = -1.0f;
+		unsigned m_RenderFlags = 0;
+		int m_FontPreset = 0;
+		ColorRGBA m_Color = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+		std::string m_Text;
+		STextContainerIndex m_Container;
+	};
+	EFontPreset m_CurrentFontPreset = EFontPreset::DEFAULT_FONT;
+	uint32_t m_TextCacheAtlasVersion = 0;
+	uint32_t m_TextCacheFaceVersion = 0;
+	std::vector<STextCacheEntry> m_vTextCache;
+	size_t m_TextCacheNext = 0;
+
+	// bestclient-light
+	void ClearTextCache()
+	{
+		for(auto &Entry : m_vTextCache)
+		{
+			if(Entry.m_Container.Valid())
+				DeleteTextContainer(Entry.m_Container);
+		}
+		m_vTextCache.clear();
+		m_TextCacheNext = 0;
+	}
 
 	FT_Library m_FTLibrary;
 
@@ -1192,6 +1267,11 @@ public:
 
 	void Shutdown() override
 	{
+		// bestclient-light: cached containers are owned by this cache
+		m_vTextCache.clear();
+		m_TextCacheNext = 0;
+		m_TextCacheAtlasVersion = 0;
+		m_TextCacheFaceVersion = 0;
 		for(auto *pTextCont : m_vpTextContainers)
 			delete pTextCont;
 		m_vpTextContainers.clear();
@@ -1473,6 +1553,7 @@ public:
 
 	void SetFontPreset(EFontPreset FontPreset) override
 	{
+		m_CurrentFontPreset = FontPreset; // bestclient-light
 		m_pGlyphMap->SetFontPreset(FontPreset);
 	}
 
@@ -1491,11 +1572,72 @@ public:
 
 	void Text(float x, float y, float FontSize, const char *pText, float LineWidth = -1.0f) override
 	{
+		// bestclient-light: legacy Text() used a one-time-use text container,
+		// which uploaded a fresh GPU buffer on every call. Cache the container
+		// for repeated identical calls (HUD, FPS, timers, ...).
+		if(pText == nullptr || pText[0] == '\0' || m_pGlyphMap == nullptr)
+		{
+			CTextCursor Cursor;
+			Cursor.SetPosition(vec2(x, y));
+			Cursor.m_FontSize = FontSize;
+			Cursor.m_LineWidth = LineWidth;
+			TextEx(&Cursor, pText, -1);
+			return;
+		}
+
+		const uint32_t AtlasVersion = m_pGlyphMap->AtlasVersion();
+		const uint32_t FaceVersion = m_pGlyphMap->FaceVersion();
+		if(AtlasVersion != m_TextCacheAtlasVersion || FaceVersion != m_TextCacheFaceVersion)
+		{
+			ClearTextCache();
+			m_TextCacheAtlasVersion = AtlasVersion;
+			m_TextCacheFaceVersion = FaceVersion;
+		}
+
+		for(auto &Entry : m_vTextCache)
+		{
+			if(Entry.m_X == x && Entry.m_Y == y && Entry.m_FontSize == FontSize &&
+				Entry.m_LineWidth == LineWidth && Entry.m_RenderFlags == m_RenderFlags &&
+				Entry.m_FontPreset == (int)m_CurrentFontPreset &&
+				Entry.m_Color.r == m_Color.r && Entry.m_Color.g == m_Color.g &&
+				Entry.m_Color.b == m_Color.b && Entry.m_Color.a == m_Color.a &&
+				Entry.m_Text == pText)
+			{
+				RenderTextContainer(Entry.m_Container, DefaultTextColor(), DefaultTextOutlineColor());
+				return;
+			}
+		}
+
+		STextCacheEntry Entry;
+		Entry.m_X = x;
+		Entry.m_Y = y;
+		Entry.m_FontSize = FontSize;
+		Entry.m_LineWidth = LineWidth;
+		Entry.m_RenderFlags = m_RenderFlags;
+		Entry.m_FontPreset = (int)m_CurrentFontPreset;
+		Entry.m_Color = m_Color;
+		Entry.m_Text = pText;
+
 		CTextCursor Cursor;
 		Cursor.SetPosition(vec2(x, y));
 		Cursor.m_FontSize = FontSize;
 		Cursor.m_LineWidth = LineWidth;
-		TextEx(&Cursor, pText, -1);
+		if(!CreateTextContainer(Entry.m_Container, &Cursor, pText, -1))
+			return;
+		RenderTextContainer(Entry.m_Container, DefaultTextColor(), DefaultTextOutlineColor());
+
+		if(m_vTextCache.size() < TEXT_CACHE_SIZE)
+		{
+			m_vTextCache.push_back(std::move(Entry));
+		}
+		else
+		{
+			STextCacheEntry &Old = m_vTextCache[m_TextCacheNext % TEXT_CACHE_SIZE];
+			if(Old.m_Container.Valid())
+				DeleteTextContainer(Old.m_Container);
+			Old = std::move(Entry);
+			m_TextCacheNext = (m_TextCacheNext + 1) % TEXT_CACHE_SIZE;
+		}
 	}
 
 	float TextWidth(float FontSize, const char *pText, int StrLength = -1, float LineWidth = -1.0f, int Flags = 0, const STextSizeProperties &TextSizeProps = {}) override
@@ -2481,6 +2623,8 @@ public:
 
 	void OnPreWindowResize() override
 	{
+		// bestclient-light: cached containers become invalid on resize
+		ClearTextCache();
 		for(auto *pTextContainer : m_vpTextContainers)
 		{
 			if(pTextContainer->m_ContainerIndex.Valid() && pTextContainer->m_ContainerIndex.m_UseCount.use_count() <= 1)
@@ -2493,6 +2637,8 @@ public:
 
 	void OnWindowResize() override
 	{
+		// bestclient-light: cached containers are stale after a resize
+		ClearTextCache();
 		bool HasNonEmptyTextContainer = false;
 		for(auto *pTextContainer : m_vpTextContainers)
 		{

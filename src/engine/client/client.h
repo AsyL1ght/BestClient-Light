@@ -174,6 +174,10 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	CSmoothTime m_PredictedTime;
 
 	// input
+	enum
+	{
+		INPUT_RING_SIZE = 200,
+	};
 	struct // TODO: handle input better
 	{
 		int m_aData[MAX_INPUT_SIZE]; // the input data
@@ -181,7 +185,18 @@ class CClient : public IClient, public CDemoPlayer::IListener
 		int64_t m_PredictedTime; // prediction latency when we sent this input
 		int64_t m_PredictionMargin; // prediction margin when we sent this input
 		int64_t m_Time;
-	} m_aInputs[NUM_DUMMIES][200];
+	} m_aInputs[NUM_DUMMIES][INPUT_RING_SIZE];
+
+	// bestclient-light
+	// Direct lookup for GetInput(): maps a tick to the lowest ring slot that
+	// holds it, so the common exact-match path is O(1). Stale entries are
+	// detected by validating m_Tick and m_Slot against m_aInputs.
+	struct CInputLookup
+	{
+		int m_Tick;
+		int m_Slot;
+	};
+	CInputLookup m_aInputLookup[NUM_DUMMIES][INPUT_RING_SIZE];
 
 	int m_aCurrentInput[NUM_DUMMIES] = {0, 0};
 	bool m_LastDummy = false;
@@ -207,6 +222,13 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	int m_aReceivedSnapshots[NUM_DUMMIES] = {0, 0};
 	char m_aaSnapshotIncomingData[NUM_DUMMIES][CSnapshot::MAX_SIZE];
 	int m_aSnapshotIncomingDataSize[NUM_DUMMIES] = {0, 0};
+
+	// bestclient-light: reusable snapshot scratch buffers (were ~320 KB on the
+	// stack on every received snapshot / packet assembly).
+	CSnapshotDeltaBuffer m_aSnapshotTmpDelta[NUM_DUMMIES];
+	CSnapshotBuffer m_aSnapshotTmp[NUM_DUMMIES];
+	CSnapshotBuffer m_aSnapshotAlt[NUM_DUMMIES];
+	CSnapshotBuffer m_aSnapshotSnapSeven[NUM_DUMMIES];
 
 	CSnapshotStorage::CHolder m_aDemorecSnapshotHolders[NUM_SNAPSHOT_TYPES];
 	CSnapshotBuffer m_aaDemorecSnapshotData[NUM_SNAPSHOT_TYPES][2];
@@ -277,6 +299,49 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	NETSTATS m_NetstatsPrev = {};
 	NETSTATS m_NetstatsCurrent = {};
 	std::chrono::nanoseconds m_NetstatsLastUpdate = std::chrono::nanoseconds(0);
+
+	// bestclient-light: bcl_net_stats console command
+	NETSTATS m_BclNetStatsPrev = {};
+	std::chrono::nanoseconds m_BclNetStatsTime = std::chrono::nanoseconds(0);
+	uint64_t m_BclNetStatsPrevResends = 0;
+	uint64_t m_BclNetStatsPrevDropped = 0;
+
+	// bestclient-light: extended snapshot telemetry for `bcl_net_stats 1`
+	struct CBclNetSnapStats
+	{
+		uint64_t m_NumSnaps = 0;
+		uint64_t m_CompBytes = 0;
+		uint64_t m_RawBytes = 0;
+		uint64_t m_DeltaBytes = 0;
+		uint64_t m_SkippedSnaps = 0;
+		uint64_t m_LateArrivals = 0;
+		uint64_t m_IntervalSumUs = 0;
+		uint64_t m_IntervalCount = 0;
+		int m_LastTick = -1;
+		int64_t m_LastTimeUs = 0;
+		void Reset() { *this = CBclNetSnapStats(); }
+	};
+	CBclNetSnapStats m_aBclNetSnapStats[NUM_DUMMIES];
+	CBclNetSnapStats m_aBclNetSnapStatsPrev[NUM_DUMMIES];
+	std::chrono::nanoseconds m_aBclNetSnapPrevTime[NUM_DUMMIES] = {};
+	void UpdateBclNetSnapStats(int Conn, int GameTick, int CompBytes, int RawBytes, int DeltaBytes);
+
+	// bestclient-light: adaptive network prediction margin (bcl_net_adaptive_margin)
+	// tracked per connection (main/dummy), adjusted for the active one
+	struct CNetAdaptiveMarginState
+	{
+		int m_Margin = -1;
+		int m_LastPing = -1;
+		float m_Jitter = 0.0f;
+		uint64_t m_PrevResends = 0;
+		float m_ResendCount = 0.0f;
+		float m_ResendRate = 0.0f;
+		std::chrono::nanoseconds m_LastResendWindow = std::chrono::nanoseconds(0);
+		std::chrono::nanoseconds m_LastAdjust = std::chrono::nanoseconds(0);
+		void Reset() { *this = CNetAdaptiveMarginState(); }
+	};
+	CNetAdaptiveMarginState m_aNetAdaptive[NUM_DUMMIES];
+	void UpdateAdaptiveMargin();
 
 	// For DummyName function
 	char m_aAutomaticDummyName[MAX_NAME_LENGTH];
@@ -447,6 +512,7 @@ public:
 	static void Con_DemoSpeed(IConsole::IResult *pResult, void *pUserData);
 	static void Con_Minimize(IConsole::IResult *pResult, void *pUserData);
 	static void Con_Ping(IConsole::IResult *pResult, void *pUserData);
+	static void Con_BclNetStats(IConsole::IResult *pResult, void *pUserData); // bestclient-light
 	static void ConNetReset(IConsole::IResult *pResult, void *pUserData);
 	static void Con_Screenshot(IConsole::IResult *pResult, void *pUserData);
 

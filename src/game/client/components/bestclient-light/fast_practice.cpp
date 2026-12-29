@@ -1367,8 +1367,11 @@ void CFastPractice::SeedPredictionHistory()
 			const int Tick = BaseTick - i;
 			if(Tick < 0)
 				break;
-			GameClient()->m_aClients[ClientId].m_aPredPos[Tick % 200] = pChar->Core()->m_Pos;
-			GameClient()->m_aClients[ClientId].m_aPredTick[Tick % 200] = Tick;
+			GameClient()->m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(Tick)] = pChar->Core()->m_Pos;
+			// bestclient-light
+			GameClient()->m_aClients[ClientId].m_aPredVel[BclPrediction::Slot(Tick)] = pChar->Core()->m_Vel;
+			// bestclient-light
+			GameClient()->m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick)] = Tick;
 		}
 	}
 }
@@ -1448,8 +1451,11 @@ void CFastPractice::StorePredictionState(int Tick, int FinalTickRegular, int Fin
 		if(Tick == FinalTickRegular)
 			CacheRegularPredictedCore(ClientId, pChar->GetCore());
 
-		GameClient()->m_aClients[ClientId].m_aPredPos[Tick % 200] = pChar->Core()->m_Pos;
-		GameClient()->m_aClients[ClientId].m_aPredTick[Tick % 200] = Tick;
+		GameClient()->m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(Tick)] = pChar->Core()->m_Pos;
+		// bestclient-light
+		GameClient()->m_aClients[ClientId].m_aPredVel[BclPrediction::Slot(Tick)] = pChar->Core()->m_Vel;
+		// bestclient-light
+		GameClient()->m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick)] = Tick;
 
 		if(Tick > FinalTickRegular)
 		{

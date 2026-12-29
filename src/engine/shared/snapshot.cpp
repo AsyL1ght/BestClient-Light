@@ -514,6 +514,59 @@ int CSnapshotDelta::DebugDumpDelta(const void *pSrcData, int DataSize)
 	return 0;
 }
 
+// bestclient-light: open-addressing key -> item index map for UnpackDelta.
+// The number of items is bounded by CSnapshot::MAX_ITEMS and the table is
+// twice that size, so linear probing terminates with load <= 0.5.
+struct CSnapshotKeyIndex
+{
+	static constexpr int TABLE_SIZE = 2 * CSnapshot::MAX_ITEMS;
+
+	int m_aTable[TABLE_SIZE];
+	int m_aKeys[CSnapshot::MAX_ITEMS];
+	int m_Num;
+
+	void Init()
+	{
+		for(int &Index : m_aTable)
+			Index = -1;
+		m_Num = 0;
+	}
+
+	static unsigned Hash(int Key)
+	{
+		unsigned H = (unsigned)Key;
+		H ^= H >> 16;
+		H *= 0x7feb352du;
+		H ^= H >> 15;
+		return H;
+	}
+
+	void Insert(int Key)
+	{
+		dbg_assert(m_Num < CSnapshot::MAX_ITEMS, "snapshot key index overflow");
+		int Slot = Hash(Key) & (TABLE_SIZE - 1);
+		while(m_aTable[Slot] != -1)
+			Slot = (Slot + 1) & (TABLE_SIZE - 1);
+		m_aKeys[m_Num] = Key;
+		m_aTable[Slot] = m_Num;
+		m_Num++;
+	}
+
+	int Find(int Key) const
+	{
+		int Slot = Hash(Key) & (TABLE_SIZE - 1);
+		while(true)
+		{
+			const int Index = m_aTable[Slot];
+			if(Index == -1)
+				return -1;
+			if(m_aKeys[Index] == Key)
+				return Index;
+			Slot = (Slot + 1) & (TABLE_SIZE - 1);
+		}
+	}
+};
+
 int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshotBuffer *pTo, const void *pSrcData, int DataSize)
 {
 	CData *pDelta = (CData *)pSrcData;
@@ -522,6 +575,14 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshotBuffer *pTo, co
 
 	CSnapshotBuilder Builder;
 	Builder.Init();
+
+	// bestclient-light: hash indices instead of linear search per item
+	CSnapshotKeyIndex PastIndex;
+	PastIndex.Init();
+	for(int i = 0; i < pFrom->NumItems(); i++)
+		PastIndex.Insert(pFrom->GetItem(i)->Key());
+	CSnapshotKeyIndex NewIndex;
+	NewIndex.Init();
 
 	// unpack deleted stuff
 	int *pDeleted = pData;
@@ -553,6 +614,7 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshotBuffer *pTo, co
 			{
 				return -301;
 			}
+			NewIndex.Insert(Builder.GetItem(Builder.NumItems() - 1)->Key());
 		}
 	}
 
@@ -588,25 +650,29 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshotBuffer *pTo, co
 		const int Key = (Type << 16) | Id;
 
 		// create the item if needed
-		std::optional<int> ExistingIndex = Builder.FindItemIndexByKey(Key);
+		const int ExistingIndex = NewIndex.Find(Key);
 		int *pNewData;
-		if(ExistingIndex)
+		if(ExistingIndex != -1)
 		{
-			if(ItemSize != Builder.GetItemSize(ExistingIndex.value()))
+			if(ItemSize != Builder.GetItemSize(ExistingIndex))
 			{
 				return -206;
 			}
-			pNewData = Builder.GetItemData(ExistingIndex.value());
+			pNewData = Builder.GetItemData(ExistingIndex);
 		}
 		else
 		{
 			pNewData = (int *)Builder.NewItemRaw(Type, Id, ItemSize);
+			if(pNewData)
+			{
+				NewIndex.Insert(Builder.GetItem(Builder.NumItems() - 1)->Key());
+			}
 		}
 
 		if(!pNewData)
 			return -302;
 
-		const int FromIndex = pFrom->GetItemIndex(Key);
+		const int FromIndex = PastIndex.Find(Key);
 		if(FromIndex != -1)
 		{
 			if(pFrom->GetItemSize(FromIndex) != ItemSize)
@@ -636,16 +702,31 @@ void CSnapshotStorage::Init()
 {
 	m_pFirst = nullptr;
 	m_pLast = nullptr;
+	m_pFree = nullptr;
+}
+
+void CSnapshotStorage::FreePool()
+{
+	PurgeAll();
+	while(m_pFree)
+	{
+		CHolder *pNext = m_pFree->m_pNext;
+		free(m_pFree->m_pSnap);
+		free(m_pFree->m_pAltSnap);
+		free(m_pFree);
+		m_pFree = pNext;
+	}
 }
 
 void CSnapshotStorage::PurgeAll()
 {
+	// bestclient-light: recycle holders and their buffers instead of freeing
 	while(m_pFirst)
 	{
 		CHolder *pNext = m_pFirst->m_pNext;
-		free(m_pFirst->m_pSnap);
-		free(m_pFirst->m_pAltSnap);
-		free(m_pFirst);
+		m_pFirst->m_pPrev = nullptr;
+		m_pFirst->m_pNext = m_pFree;
+		m_pFree = m_pFirst;
 		m_pFirst = pNext;
 	}
 	m_pLast = nullptr;
@@ -660,21 +741,18 @@ void CSnapshotStorage::PurgeUntil(int Tick)
 		CHolder *pNext = pHolder->m_pNext;
 		if(pHolder->m_Tick >= Tick)
 			return; // no more to remove
-		free(pHolder->m_pSnap);
-		free(pHolder->m_pAltSnap);
-		free(pHolder);
 
-		// did we come to the end of the list?
-		if(!pNext)
-			break;
-
+		// bestclient-light: unlink and recycle instead of freeing
 		m_pFirst = pNext;
-		pNext->m_pPrev = nullptr;
+		if(pNext)
+			pNext->m_pPrev = nullptr;
+		pHolder->m_pPrev = nullptr;
+		pHolder->m_pNext = m_pFree;
+		m_pFree = pHolder;
 		pHolder = pNext;
 	}
 
 	// no more snapshots in storage
-	m_pFirst = nullptr;
 	m_pLast = nullptr;
 }
 
@@ -683,23 +761,47 @@ void CSnapshotStorage::Add(int Tick, int64_t Tagtime, size_t DataSize, const voi
 	dbg_assert(DataSize <= (size_t)CSnapshot::MAX_SIZE, "Snapshot data size invalid");
 	dbg_assert(AltDataSize <= (size_t)CSnapshot::MAX_SIZE, "Alt snapshot data size invalid");
 
-	CHolder *pHolder = static_cast<CHolder *>(malloc(sizeof(CHolder)));
+	// bestclient-light: reuse recycled holder and buffers when possible
+	CHolder *pHolder;
+	if(m_pFree)
+	{
+		pHolder = m_pFree;
+		m_pFree = pHolder->m_pNext;
+	}
+	else
+	{
+		pHolder = static_cast<CHolder *>(malloc(sizeof(CHolder)));
+		pHolder->m_pSnap = nullptr;
+		pHolder->m_pAltSnap = nullptr;
+		pHolder->m_SnapCapacity = 0;
+		pHolder->m_AltSnapCapacity = 0;
+	}
 	pHolder->m_Tick = Tick;
 	pHolder->m_Tagtime = Tagtime;
 
-	pHolder->m_pSnap = static_cast<CSnapshot *>(malloc(DataSize));
+	if(pHolder->m_SnapCapacity < DataSize)
+	{
+		free(pHolder->m_pSnap);
+		pHolder->m_pSnap = static_cast<CSnapshot *>(malloc(DataSize));
+		pHolder->m_SnapCapacity = DataSize;
+	}
 	mem_copy(pHolder->m_pSnap, pData, DataSize);
 	pHolder->m_SnapSize = DataSize;
 
 	if(AltDataSize) // create alternative if wanted
 	{
-		pHolder->m_pAltSnap = static_cast<CSnapshot *>(malloc(AltDataSize));
+		if(pHolder->m_AltSnapCapacity < AltDataSize)
+		{
+			free(pHolder->m_pAltSnap);
+			pHolder->m_pAltSnap = static_cast<CSnapshot *>(malloc(AltDataSize));
+			pHolder->m_AltSnapCapacity = AltDataSize;
+		}
 		mem_copy(pHolder->m_pAltSnap, pAltData, AltDataSize);
 		pHolder->m_AltSnapSize = AltDataSize;
 	}
 	else
 	{
-		pHolder->m_pAltSnap = nullptr;
+		// keep the recycled buffer for later use, only mark it empty
 		pHolder->m_AltSnapSize = 0;
 	}
 
@@ -733,7 +835,7 @@ int CSnapshotStorage::Get(int Tick, int64_t *pTagtime, const CSnapshot **ppData,
 			if(ppData)
 				*ppData = pHolder->m_pSnap;
 			if(ppAltData)
-				*ppAltData = pHolder->m_pAltSnap;
+				*ppAltData = pHolder->m_AltSnapSize ? pHolder->m_pAltSnap : nullptr;
 			return pHolder->m_SnapSize;
 		}
 		if(pHolder->m_Tick < Tick)
@@ -936,6 +1038,8 @@ void *CSnapshotBuilder::NewItemRaw(int Type, int Id, int Size)
 	m_DataSize += ItemSize;
 	m_NumItems++;
 
-	mem_zero(pObj->Data(), Size);
+	// bestclient-light: item data is intentionally left uninitialized, all
+	// callers overwrite the full item (NewItem mem_copy, UnpackDelta
+	// UndiffItem/mem_copy, AddExtendedItemType loop).
 	return pObj->Data();
 }

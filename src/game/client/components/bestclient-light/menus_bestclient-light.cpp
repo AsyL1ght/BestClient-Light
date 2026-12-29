@@ -1,25 +1,26 @@
 /* Copyright © 2026 BestProject Team */
-#include <engine/shared/config.h>
-#include <engine/storage.h>
-#include <engine/textrender.h>
-#include <engine/font_icons.h>
-#include <engine/graphics.h>
-#include <engine/client.h>
-#include <engine/keys.h>
-#include <engine/updater.h>
-
 #include <base/io.h>
 #include <base/math.h>
 #include <base/str.h>
 #include <base/time.h>
 
-#include <cstdlib>
+#include <engine/client.h>
+#include <engine/font_icons.h>
+#include <engine/graphics.h>
+#include <engine/keys.h>
+#include <engine/shared/config.h>
+#include <engine/storage.h>
+#include <engine/textrender.h>
+#include <engine/updater.h>
+
+#include <generated/client_data.h>
+#include <generated/protocol.h>
 
 #include <game/client/bc_menu_badges.h>
 #include <game/client/bc_ui_animations.h>
-#include <game/client/components/bestclient-light/fast_actions.h>
 #include <game/client/components/bestclient-light/bestclient-light.h>
 #include <game/client/components/bestclient-light/cursor_trail.h>
+#include <game/client/components/bestclient-light/fast_actions.h>
 #include <game/client/components/bestclient-light/media_decoder.h>
 #include <game/client/components/bestclient-light/menu_media_background.h>
 #include <game/client/components/bestclient-light/settings_search.h>
@@ -33,11 +34,9 @@
 #include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
 
-#include <generated/client_data.h>
-#include <generated/protocol.h>
-
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -2019,6 +2018,64 @@ void CMenus::DoTickAmountSlider(int *pValue, const CUIRect *pRect, const char *p
 	*pValue = std::clamp(Value, Min, Max);
 }
 
+struct CAtomPresetValues
+{
+	int m_Amount;
+	int m_OthersAmount;
+	int m_Hook;
+	int m_HookAmount;
+	int m_Accel;
+	int m_Adapt;
+	int m_TurnDamp;
+	int m_FrozenDamp;
+	int m_Interp;
+};
+
+static const CAtomPresetValues s_aAtomPresets[] = {
+	// Cautious: smaller offset, faster damping when velocity changes.
+	{28, 28, 0, 30, 75, 100, 50, 55, 3},
+	// Balanced: tuned default profile.
+	{35, 35, 0, 29, 60, 100, 45, 50, 3},
+	// Aggressive: larger offset with the hook profile enabled.
+	{47, 47, 1, 37, 45, 100, 35, 40, 3},
+};
+
+static void BestClientLightApplyAtomPreset(int Preset)
+{
+	Preset = std::clamp(Preset, 0, (int)std::size(s_aAtomPresets) - 1);
+	const CAtomPresetValues &P = s_aAtomPresets[Preset];
+	// Presets only touch tuning values; toggles such as others, safety, HUD,
+	// preinput and debug stay as the user left them.
+	g_Config.m_BclAtomInputAmount = P.m_Amount;
+	g_Config.m_BclAtomInputOthersAmount = P.m_OthersAmount;
+	g_Config.m_BclAtomInputHook = P.m_Hook;
+	g_Config.m_BclAtomInputHookAmount = P.m_HookAmount;
+	g_Config.m_BclAtomInputAccel = P.m_Accel;
+	g_Config.m_BclAtomInputAdapt = P.m_Adapt;
+	g_Config.m_BclAtomInputTurnDamp = P.m_TurnDamp;
+	g_Config.m_BclAtomInputFrozenDamp = P.m_FrozenDamp;
+	g_Config.m_BclAtomInputInterp = P.m_Interp;
+}
+
+static int BestClientLightMatchingAtomPreset()
+{
+	for(int Preset = 0; Preset < (int)std::size(s_aAtomPresets); Preset++)
+	{
+		const CAtomPresetValues &P = s_aAtomPresets[Preset];
+		if(g_Config.m_BclAtomInputAmount == P.m_Amount &&
+			g_Config.m_BclAtomInputOthersAmount == P.m_OthersAmount &&
+			g_Config.m_BclAtomInputHook == P.m_Hook &&
+			g_Config.m_BclAtomInputHookAmount == P.m_HookAmount &&
+			g_Config.m_BclAtomInputAccel == P.m_Accel &&
+			g_Config.m_BclAtomInputAdapt == P.m_Adapt &&
+			g_Config.m_BclAtomInputTurnDamp == P.m_TurnDamp &&
+			g_Config.m_BclAtomInputFrozenDamp == P.m_FrozenDamp &&
+			g_Config.m_BclAtomInputInterp == P.m_Interp)
+			return Preset;
+	}
+	return -1;
+}
+
 void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 {
 	const float LineSize = 20.0f;
@@ -2067,11 +2124,13 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 		InputsFieldLines = g_Config.m_BclLightInputHook ? 4.0f : 3.0f;
 	else if(InputsMode == BC_INPUTS_ANCIENT)
 		InputsFieldLines = 3.0f;
+	else if(InputsMode == BC_INPUTS_ATOM)
+		InputsFieldLines = g_Config.m_BclAtomInputHook ? 20.0f : 19.0f;
 	const float InputsModeFieldsHeight = InputsFieldLines * (MarginSmall + LineSize);
 	const float InputsExpandedTargetHeight = 2.0f * (MarginSmall + LineSize) + InputsModeFieldsHeight;
 	const float InputsExpandedHeight = BC_MODULE_REVEAL(InputsEnabled, InputsExpandedTargetHeight, Client()->RenderFrameTime());
 	const float InputsHeaderHeight = LineSize + MarginSmall + LineSize;
-	const float InputsFooterLines = g_Config.m_ClSubTickAiming ? 2.0f : 3.0f;
+	const float InputsFooterLines = g_Config.m_ClSubTickAiming ? 3.0f : 4.0f; // bestclient-light: + adaptive margin
 	const float InputsBlockHeight = InputsHeaderHeight + InputsExpandedHeight + InputsFooterLines * (MarginSmall + LineSize);
 
 	CUIRect InputsBlock;
@@ -2150,25 +2209,30 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 		InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 		InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
 		{
-			static CButtonContainer s_InputsLight, s_InputsAzure, s_InputsAncient;
+			static CButtonContainer s_InputsLight, s_InputsAzure, s_InputsAncient, s_InputsAtom;
 			CUIRect ButtonsRect = Button;
 			const float Spacing = 2.0f;
-			const float InputButtonWidth = (ButtonsRect.w - Spacing * 2.0f) / 3.0f;
-			CUIRect LightButton, AzureButton, AncientButton;
+			const float InputButtonWidth = (ButtonsRect.w - Spacing * 3.0f) / 4.0f;
+			CUIRect LightButton, AzureButton, AncientButton, AtomButton;
 			ButtonsRect.VSplitLeft(InputButtonWidth, &LightButton, &ButtonsRect);
 			ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
 			ButtonsRect.VSplitLeft(InputButtonWidth, &AzureButton, &ButtonsRect);
 			ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
-			AncientButton = ButtonsRect;
+			ButtonsRect.VSplitLeft(InputButtonWidth, &AncientButton, &ButtonsRect);
+			ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
+			AtomButton = ButtonsRect;
 			LightButton.HMargin(2.0f, &LightButton);
 			AzureButton.HMargin(2.0f, &AzureButton);
 			AncientButton.HMargin(2.0f, &AncientButton);
+			AtomButton.HMargin(2.0f, &AtomButton);
 			if(DoButton_Menu(&s_InputsLight, BcLocalize("Light"), InputsMode == BC_INPUTS_LIGHT, &LightButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_L))
 				g_Config.m_BclInputs = BC_INPUTS_LIGHT;
 			if(DoButton_Menu(&s_InputsAzure, BcLocalize("Azure"), InputsMode == BC_INPUTS_AZURE, &AzureButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_NONE))
 				g_Config.m_BclInputs = BC_INPUTS_AZURE;
-			if(DoButton_Menu(&s_InputsAncient, BcLocalize("Ancient"), InputsMode == BC_INPUTS_ANCIENT, &AncientButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_R))
+			if(DoButton_Menu(&s_InputsAncient, BcLocalize("Ancient"), InputsMode == BC_INPUTS_ANCIENT, &AncientButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_NONE))
 				g_Config.m_BclInputs = BC_INPUTS_ANCIENT;
+			if(DoButton_Menu(&s_InputsAtom, BcLocalize("Atom"), InputsMode == BC_INPUTS_ATOM, &AtomButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_R))
+				g_Config.m_BclInputs = BC_INPUTS_ATOM;
 		}
 
 		if(InputsMode == BC_INPUTS_FAST)
@@ -2285,7 +2349,7 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
 			const int OldLightHook = g_Config.m_BclLightInputHook;
-			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclLightInputHook, BcLocalize("Hook amount"), &g_Config.m_BclLightInputHook, &Content, LineSize);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclLightInputHook, BcLocalize("Hook logic"), &g_Config.m_BclLightInputHook, &Content, LineSize);
 			if(!OldLightHook && g_Config.m_BclLightInputHook)
 				g_Config.m_BclLightInputHookAmount = std::clamp((g_Config.m_BclLightInputAmount + 2) / 5, 1, 100);
 			if(g_Config.m_BclLightInputHook)
@@ -2323,6 +2387,150 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
 			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAncientInputOthers, BcLocalize("Ancient input others"), &g_Config.m_BclAncientInputOthers, &Content, LineSize);
 		}
+		else if(InputsMode == BC_INPUTS_ATOM)
+		{
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			{
+				static CButtonContainer s_aAtomPresetButtons[3];
+				static const char *s_apAtomPresetNames[] = {"Cautious", "Balanced", "Aggressive"};
+				const int Matching = BestClientLightMatchingAtomPreset();
+				CUIRect ButtonsRect = Button;
+				const float Spacing = 2.0f;
+				const float PresetButtonWidth = (ButtonsRect.w - Spacing * 2.0f) / 3.0f;
+				for(int i = 0; i < 3; ++i)
+				{
+					CUIRect PresetButton;
+					if(i < 2)
+					{
+						ButtonsRect.VSplitLeft(PresetButtonWidth, &PresetButton, &ButtonsRect);
+						ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
+					}
+					else
+						PresetButton = ButtonsRect;
+					PresetButton.HMargin(2.0f, &PresetButton);
+					int Corners = IGraphics::CORNER_NONE;
+					if(i == 0)
+						Corners = IGraphics::CORNER_L;
+					else if(i == 2)
+						Corners = IGraphics::CORNER_R;
+					if(DoButton_Menu(&s_aAtomPresetButtons[i], BcLocalize(s_apAtomPresetNames[i]), Matching == i, &PresetButton, BUTTONFLAG_LEFT, nullptr, Corners))
+						BestClientLightApplyAtomPreset(i);
+				}
+			}
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			DoSliderWithScaledValue(&g_Config.m_BclAtomInputAmount, &g_Config.m_BclAtomInputAmount, &Button, BcLocalize("Prediction offset"), 0, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			DoSliderWithScaledValue(&g_Config.m_BclAtomInputDummyAmount, &g_Config.m_BclAtomInputDummyAmount, &Button, BcLocalize("Dummy offset"), 0, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			DoSliderWithScaledValue(&g_Config.m_BclAtomInputOthersAmount, &g_Config.m_BclAtomInputOthersAmount, &Button, BcLocalize("Others offset"), 0, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputOthers, BcLocalize("Atom input others"), &g_Config.m_BclAtomInputOthers, &Content, LineSize);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputPreInput, BcLocalize("Wait for preinput"), &g_Config.m_BclAtomInputPreInput, &Content, LineSize);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			const int OldAtomHook = g_Config.m_BclAtomInputHook;
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputHook, BcLocalize("Hook logic"), &g_Config.m_BclAtomInputHook, &Content, LineSize);
+			if(!OldAtomHook && g_Config.m_BclAtomInputHook && g_Config.m_BclAtomInputHookAmount <= 0)
+				g_Config.m_BclAtomInputHookAmount = 37;
+			if(g_Config.m_BclAtomInputHook)
+			{
+				InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+				InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+				DoSliderWithScaledValue(&g_Config.m_BclAtomInputHookAmount, &g_Config.m_BclAtomInputHookAmount, &Button, BcLocalize("Hook amount"), 1, 100, 1, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
+			}
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputAccel, &g_Config.m_BclAtomInputAccel, &Button, BcLocalize("Accel damping"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputFeedback, &g_Config.m_BclAtomInputFeedback, &Button, BcLocalize("Error feedback"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputAdapt, &g_Config.m_BclAtomInputAdapt, &Button, BcLocalize("Adaptation"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputTurnDamp, &g_Config.m_BclAtomInputTurnDamp, &Button, BcLocalize("Turn damping"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputTurnDampX, &g_Config.m_BclAtomInputTurnDampX, &Button, BcLocalize("Turn damping X"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputFrozenDamp, &g_Config.m_BclAtomInputFrozenDamp, &Button, BcLocalize("Frozen damping"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			Ui()->DoScrollbarOption(&g_Config.m_BclAtomInputSmooth, &g_Config.m_BclAtomInputSmooth, &Button, BcLocalize("State smoothing"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Label, &InputsBlock);
+			Ui()->DoLabel(&Label, BcLocalize("Interpolation"), Label.h * CUi::ms_FontmodHeight * 0.8f, TEXTALIGN_ML);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Button, &InputsBlock);
+			{
+				static CButtonContainer s_aAtomInterpolationButtons[4];
+				static const char *s_apAtomInterpolationNames[] = {"Linear", "Cubic", "Smooth", "Hermite"};
+				static const int s_aAtomInterpolationValues[] = {1, 2, 3, 4};
+
+				CUIRect ButtonsRect = Button;
+				const float Spacing = 2.0f;
+				const float InterpolationButtonWidth = (ButtonsRect.w - Spacing * 3.0f) / 4.0f;
+				for(int i = 0; i < 4; ++i)
+				{
+					CUIRect InterpolationButton;
+					if(i < 3)
+					{
+						ButtonsRect.VSplitLeft(InterpolationButtonWidth, &InterpolationButton, &ButtonsRect);
+						ButtonsRect.VSplitLeft(Spacing, nullptr, &ButtonsRect);
+					}
+					else
+						InterpolationButton = ButtonsRect;
+					InterpolationButton.HMargin(2.0f, &InterpolationButton);
+
+					int Corners = IGraphics::CORNER_NONE;
+					if(i == 0)
+						Corners = IGraphics::CORNER_L;
+					else if(i == 3)
+						Corners = IGraphics::CORNER_R;
+
+					if(DoButton_Menu(&s_aAtomInterpolationButtons[i], BcLocalize(s_apAtomInterpolationNames[i]), g_Config.m_BclAtomInputInterp == s_aAtomInterpolationValues[i], &InterpolationButton, BUTTONFLAG_LEFT, nullptr, Corners))
+						g_Config.m_BclAtomInputInterp = s_aAtomInterpolationValues[i];
+				}
+			}
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputSafe, BcLocalize("Safety"), &g_Config.m_BclAtomInputSafe, &Content, LineSize);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputHud, BcLocalize("HUD overlay"), &g_Config.m_BclAtomInputHud, &Content, LineSize);
+
+			InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+			InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+			int DebugLevel = g_Config.m_BclAtomInputDebug;
+			if(DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAtomInputDebug, BcLocalize("Debug"), &DebugLevel, &Content, LineSize))
+				g_Config.m_BclAtomInputDebug = (g_Config.m_BclAtomInputDebug + 1) % 3;
+		}
 
 		Ui()->ClipDisable();
 	}
@@ -2341,6 +2549,10 @@ void CMenus::RenderSettingsBestClientLightTools(CUIRect MainView)
 	InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
 	InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclAutoMargin, BcLocalize("Auto margin"), &g_Config.m_BclAutoMargin, &Content, LineSize);
+
+	InputsBlock.HSplitTop(MarginSmall, nullptr, &InputsBlock);
+	InputsBlock.HSplitTop(LineSize, &Content, &InputsBlock);
+	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_BclNetAdaptiveMargin, BcLocalize("Adaptive margin"), &g_Config.m_BclNetAdaptiveMargin, &Content, LineSize);
 
 	LeftColumn.HSplitTop(MarginBetweenViews, nullptr, &LeftColumn);
 

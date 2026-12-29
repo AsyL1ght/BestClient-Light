@@ -234,12 +234,12 @@ bool CAncientInput::TryGetPredPos(const CGameClient &GameClient, int ClientId, i
 	const int FastInputTicks = IsLocal ? SelfTickOffset() : OthersTickOffset();
 	const int MaxTick = GameClient.Client()->PredGameTick(g_Config.m_ClDummy) + FastInputTicks;
 
-	if(GameClient.m_aClients[ClientId].m_aPredTick[(Tick - 1) % 200] != Tick - 1 ||
-		GameClient.m_aClients[ClientId].m_aPredTick[Tick % 200] != Tick ||
-		GameClient.m_aClients[ClientId].m_aPredTick[Tick % 200] > MaxTick)
+	if(GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick - 1)] != Tick - 1 ||
+		GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick)] != Tick ||
+		GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick)] > MaxTick)
 		return false;
 
-	OutPos = mix(GameClient.m_aClients[ClientId].m_aPredPos[(Tick - 1) % 200], GameClient.m_aClients[ClientId].m_aPredPos[Tick % 200], Intra);
+	OutPos = mix(GameClient.m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(Tick - 1)], GameClient.m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(Tick)], Intra);
 	return true;
 }
 
@@ -264,10 +264,10 @@ vec2 CAncientInput::SamplePos(const CGameClient &GameClient, int ClientId, float
 	const int FinalTick = PredTick + FastInputTicks;
 
 	if(FinalTick > 0 &&
-		GameClient.m_aClients[ClientId].m_aPredTick[(FinalTick - 1) % 200] >= GameClient.Client()->PrevGameTick(g_Config.m_ClDummy) &&
-		GameClient.m_aClients[ClientId].m_aPredTick[FinalTick % 200] <= GameClient.Client()->PredGameTick(g_Config.m_ClDummy) + FastInputTicks)
+		GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(FinalTick - 1)] >= GameClient.Client()->PrevGameTick(g_Config.m_ClDummy) &&
+		GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(FinalTick)] <= GameClient.Client()->PredGameTick(g_Config.m_ClDummy) + FastInputTicks)
 	{
-		Pos = mix(GameClient.m_aClients[ClientId].m_aPredPos[(FinalTick - 1) % 200], GameClient.m_aClients[ClientId].m_aPredPos[FinalTick % 200], FinalIntra);
+		Pos = mix(GameClient.m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(FinalTick - 1)], GameClient.m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(FinalTick)], FinalIntra);
 	}
 
 	if(!SafeGuard)

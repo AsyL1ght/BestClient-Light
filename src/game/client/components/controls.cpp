@@ -284,6 +284,7 @@ int CControls::SnapInput(int *pData)
 		m_FastInputFireAction = false;
 		// bestclient-light
 		GameClient()->m_LightInput.ResetActions();
+		GameClient()->m_AtomInput.ResetActions();
 		// bestclient-light
 
 		if(g_Config.m_TcScaleMouseDistance && !GameClient()->m_Snap.m_SpecInfo.m_Active)

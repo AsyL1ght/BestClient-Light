@@ -249,12 +249,12 @@ bool CLightInput::TryGetPredPos(const CGameClient &GameClient, int ClientId, int
 {
 	if(!IsActive() || Tick <= 0)
 		return false;
-	if(GameClient.m_aClients[ClientId].m_aPredTick[(Tick - 1) % 200] != Tick - 1 ||
-		GameClient.m_aClients[ClientId].m_aPredTick[Tick % 200] != Tick ||
-		GameClient.m_aClients[ClientId].m_aPredTick[Tick % 200] > MaxTick)
+	if(GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick - 1)] != Tick - 1 ||
+		GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick)] != Tick ||
+		GameClient.m_aClients[ClientId].m_aPredTick[BclPrediction::Slot(Tick)] > MaxTick)
 		return false;
 
-	OutPos = mix(GameClient.m_aClients[ClientId].m_aPredPos[(Tick - 1) % 200], GameClient.m_aClients[ClientId].m_aPredPos[Tick % 200], Intra);
+	OutPos = mix(GameClient.m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(Tick - 1)], GameClient.m_aClients[ClientId].m_aPredPos[BclPrediction::Slot(Tick)], Intra);
 	return true;
 }
 

@@ -795,6 +795,10 @@ Auto margin
 == Автомаргин
 
 [BestClient Light]
+Adaptive margin
+== Адаптивный запас
+
+[BestClient Light]
 Snap Tap
 == Снап тап
 
@@ -1781,3 +1785,107 @@ Display marks in game
 [BestClient Light]
 Clear marks
 == Очистить метки
+
+[BestClient Light]
+Atom
+== Атом
+
+[BestClient Light]
+Atom input others
+== Атом инпут других
+
+[BestClient Light]
+Adaptation
+== Адаптация
+
+[BestClient Light]
+Safety
+== Безопасность
+
+[BestClient Light]
+Debug
+== Отладка
+
+[BestClient Light]
+Prediction offset
+== Смещение предсказания
+
+[BestClient Light]
+Dummy offset
+== Смещение дамми
+
+[BestClient Light]
+Others offset
+== Смещение для других
+
+[BestClient Light]
+Hook logic
+== Логика хука
+
+[BestClient Light]
+Hook amount
+== Смещение хука
+
+[BestClient Light]
+Wait for preinput
+== Ждать преинпут
+
+[BestClient Light]
+Accel damping
+== Гашение ускорения
+
+[BestClient Light]
+Error feedback
+== Обратная связь по ошибке
+
+[BestClient Light]
+Turn damping
+== Гашение разворота
+
+[BestClient Light]
+Turn damping X
+== Гашение разворота по X
+
+[BestClient Light]
+Frozen damping
+== Гашение заморозки
+
+[BestClient Light]
+State smoothing
+== Сглаживание состояний
+
+[BestClient Light]
+Interpolation
+== Интерполяция
+
+[BestClient Light]
+Linear
+== Линейная
+
+[BestClient Light]
+Cubic
+== Кубическая
+
+[BestClient Light]
+Smooth
+== Плавная
+
+[BestClient Light]
+Hermite
+== Эрмита
+
+[BestClient Light]
+HUD overlay
+== HUD-оверлей
+
+[BestClient Light]
+Cautious
+== Осторожный
+
+[BestClient Light]
+Balanced
+== Сбалансированный
+
+[BestClient Light]
+Aggressive
+== Агрессивный

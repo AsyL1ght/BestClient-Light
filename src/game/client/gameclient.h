@@ -57,6 +57,7 @@
 #include "components/bestclient-light/chat_bubbles.h" // bestclient-light
 #include "components/bestclient-light/clientindicator/client_indicator.h" // bestclient-light
 #include "components/bestclient-light/ancient_input.h" // bestclient-light
+#include "components/bestclient-light/atom_input.h" // bestclient-light
 #include "components/bestclient-light/azure_input.h" // bestclient-light
 #include "components/bestclient-light/cloud_input.h" // bestclient-light
 #include "components/bestclient-light/light_input.h" // bestclient-light
@@ -208,6 +209,15 @@ enum class EClientIdFormat
 	INDENT_FORCE, // for rendering settings preview
 };
 
+// bestclient-light
+// Ring size and slot helper for per-tick prediction history
+// (m_aPredPos/m_aPredVel/m_aPredTick and m_aPreInputs).
+namespace BclPrediction
+{
+	constexpr int RING_SIZE = 200;
+	inline int Slot(int Tick) { return Tick % RING_SIZE; }
+} // namespace BclPrediction
+
 class CGameClient : public IGameClient
 {
 public:
@@ -247,6 +257,7 @@ public:
 	CLightInput m_LightInput; // bestclient-light
 	CAzureInput m_AzureInput; // bestclient-light
 	CAncientInput m_AncientInput; // bestclient-light
+	CAtomInput m_AtomInput; // bestclient-light
 	CFastPractice m_FastPractice; // bestclient-light
 	CBcAutoMargin m_BclAutoMargin; // bestclient-light
 	COptimizer m_Optimizer; // bestclient-light
@@ -677,7 +688,7 @@ public:
 		CNetObj_Character m_Snapped;
 		CNetObj_Character m_Evolved;
 
-		CNetMsg_Sv_PreInput m_aPreInputs[200];
+		CNetMsg_Sv_PreInput m_aPreInputs[BclPrediction::RING_SIZE];
 
 		// rendered characters
 		CNetObj_Character m_RenderCur;
@@ -687,8 +698,9 @@ public:
 		bool m_IsPredictedLocal;
 		int64_t m_aSmoothStart[2];
 		int64_t m_aSmoothLen[2];
-		vec2 m_aPredPos[200];
-		int m_aPredTick[200];
+		vec2 m_aPredPos[BclPrediction::RING_SIZE];
+		vec2 m_aPredVel[BclPrediction::RING_SIZE]; // bestclient-light
+		int m_aPredTick[BclPrediction::RING_SIZE];
 		bool m_SpecCharPresent;
 		vec2 m_SpecChar;
 
@@ -779,7 +791,7 @@ public:
 	void ApplySkin7InfoFromSnapObj(const protocol7::CNetObj_De_ClientInfo *pObj, int ClientId) override;
 	int OnDemoRecSnap7(CSnapshot *pFrom, CSnapshotBuffer *pTo, int Conn) override;
 	void *TranslateGameMsg(int *pMsgId, CUnpacker *pUnpacker, int Conn);
-	int TranslateSnap(CSnapshotBuffer *pSnapDstSix, CSnapshot *pSnapSrcSeven, int Conn, bool Dummy) override;
+	int TranslateSnap(CSnapshotBuffer *pSnapDstSix, const CSnapshot *pSnapSrcSeven, int Conn, bool Dummy) override;
 	void OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dummy) override;
 	void InvalidateSnapshot() override;
 	void OnNewSnapshot(bool DummySwapped) override;
@@ -787,6 +799,7 @@ public:
 	void OnActivateEditor() override;
 	void OnDummySwap() override;
 	int OnSnapInput(int *pData, bool Dummy, bool Force) override;
+	int LocalLatency() const override; // bestclient-light
 	void PrepareInputForSend(int *pData, int Size, bool Dummy) override; // bestclient-light
 	void OnShutdown() override;
 	void OnEnterGame() override;
@@ -843,7 +856,9 @@ public:
 	bool IsLightInputMode() const; // bestclient-light
 	bool IsAzureInputMode() const; // bestclient-light
 	bool IsAncientInputMode() const; // bestclient-light
+	bool IsAtomInputMode() const; // bestclient-light
 	bool IsSnapshotInputMode() const; // bestclient-light
+	bool HasFastInput() const; // bestclient-light
 	void GetInputPrediction(float &OffsetTicks, int &SelfTicks, bool &AffectsOthers, int &OthersTicks) const; // bestclient-light
 	CNetObj_PlayerInput *SnapshotInputData(int Dummy); // bestclient-light
 	void SnapshotApplyOffset(int ClientId, int &Tick, float &Intra) const; // bestclient-light

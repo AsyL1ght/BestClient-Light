@@ -914,6 +914,9 @@ if(TARGET_OS STREQUAL "windows")
   list(APPEND PLATFORM_LIBS ws2_32.lib) # Windows sockets
   list(APPEND PLATFORM_LIBS advapi32.lib) # Reg* and Crypt* functions
   list(APPEND PLATFORM_LIBS bcrypt.lib userenv.lib) # for Rust (https://github.com/rust-lang/rust/issues/91974)
+  if(MSVC)
+    list(APPEND PLATFORM_LIBS synchronization.lib) # WaitOnAddress/WakeByAddress* required by newer Rust std with MSVC
+  endif()
   list(APPEND PLATFORM_LIBS ole32.lib) # CoInitialize(Ex)
   list(APPEND PLATFORM_LIBS runtimeobject.lib) # RoGetActivationFactory / WinRT music player
   list(APPEND PLATFORM_LIBS shell32.lib)
@@ -2883,6 +2886,8 @@ if(CLIENT)
     components/bestclient-light/ancient_input.h
     components/bestclient-light/aspect_ratio.cpp
     components/bestclient-light/aspect_ratio.h
+    components/bestclient-light/atom_input.cpp
+    components/bestclient-light/atom_input.h
     components/bestclient-light/automargin.cpp
     components/bestclient-light/automargin.h
     components/bestclient-light/azure_input.cpp

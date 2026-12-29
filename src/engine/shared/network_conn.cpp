@@ -187,6 +187,7 @@ int CNetConnection::QueueChunkEx(int Flags, int DataSize, const void *pData, int
 		else
 		{
 			// out of buffer, don't save the packet and hope nobody will ask for resend
+			m_NumResendsDropped++; // bestclient-light
 			return -1;
 		}
 	}
@@ -220,6 +221,7 @@ void CNetConnection::SendControl(int ControlMsg, const void *pExtra, int ExtraSi
 
 void CNetConnection::ResendChunk(CNetChunkResend *pResend)
 {
+	m_NumResends++; // bestclient-light
 	QueueChunkEx(pResend->m_Flags | NET_CHUNKFLAG_RESEND, pResend->m_DataSize, pResend->m_pData, pResend->m_Sequence);
 	pResend->m_LastSendTime = time_get();
 }

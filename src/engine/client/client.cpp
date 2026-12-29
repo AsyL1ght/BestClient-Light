@@ -26,6 +26,12 @@
 #include <base/time.h>
 #include <base/windows.h>
 
+#if defined(CONF_FAMILY_WINDOWS)
+// bestclient-light: timeBeginPeriod for precise socket-wait deadlines
+#include <windows.h>
+#include <mmsystem.h>
+#endif
+
 #include <engine/config.h>
 #include <engine/console.h>
 #include <engine/discord.h>
@@ -122,6 +128,10 @@ CClient::CClient() :
 		DemoRecorder = CDemoRecorder(&m_SnapshotDeltaSixup);
 	m_LastRenderTime = time_get();
 	mem_zero(m_aInputs, sizeof(m_aInputs));
+	// bestclient-light
+	for(auto &Lookup : m_aInputLookup)
+		for(auto &Entry : Lookup)
+			Entry.m_Tick = -1, Entry.m_Slot = 0;
 	mem_zero(m_aapSnapshots, sizeof(m_aapSnapshots));
 	for(auto &SnapshotStorage : m_aSnapshotStorage)
 		SnapshotStorage.Init();
@@ -403,26 +413,41 @@ void CClient::SendInput()
 
 		if(Size)
 		{
-			// bestclient-light
-			int aSendData[MAX_INPUT_SIZE];
-			dbg_assert(Size <= (int)sizeof(aSendData), "input size exceeds send buffer");
-			mem_copy(aSendData, m_aInputs[i][m_aCurrentInput[i]].m_aData, (size_t)Size);
-			GameClient()->PrepareInputForSend(aSendData, Size, Dummy);
-			mem_copy(m_aInputs[i][m_aCurrentInput[i]].m_aData, aSendData, (size_t)Size);
-			// bestclient-light
+			const int RingSlot = m_aCurrentInput[i];
+			const int InputTick = m_aPredTick[g_Config.m_ClDummy];
+			// bestclient-light: PrepareInputForSend works in place, no temp copy.
+			dbg_assert(Size <= (int)sizeof(m_aInputs[i][RingSlot].m_aData), "input size exceeds send buffer");
+			GameClient()->PrepareInputForSend(m_aInputs[i][RingSlot].m_aData, Size, Dummy);
 
-			// pack input
-			CMsgPacker Msg(NETMSG_INPUT, true);
-			Msg.AddInt(m_aAckGameTick[i]);
-			Msg.AddInt(m_aPredTick[g_Config.m_ClDummy]);
-			Msg.AddInt(Size);
+			// bestclient-light: pack input message in one pass (no CMsgPacker ->
+			// RepackMsg copy); same wire format as SendMsg(MSGFLAG_FLUSH).
+			CPacker Pack;
+			Pack.Reset();
+			const int MsgId = IsSixup() ? protocol7::NETMSG_INPUT : NETMSG_INPUT;
+			Pack.AddInt((MsgId << 1) | 1);
+			Pack.AddInt(m_aAckGameTick[i]);
+			Pack.AddInt(InputTick);
+			Pack.AddInt(Size);
 
-			m_aInputs[i][m_aCurrentInput[i]].m_Tick = m_aPredTick[g_Config.m_ClDummy];
-			m_aInputs[i][m_aCurrentInput[i]].m_PredictedTime = m_PredictedTime.Get(Now);
-			m_aInputs[i][m_aCurrentInput[i]].m_PredictionMargin = PredictionMargin() * time_freq() / 1000;
+			m_aInputs[i][RingSlot].m_Tick = InputTick;
+			m_aInputs[i][RingSlot].m_PredictedTime = m_PredictedTime.Get(Now);
+			m_aInputs[i][RingSlot].m_PredictionMargin = PredictionMargin() * time_freq() / 1000;
 			if(g_Config.m_TcSmoothPredictionMargin)
-				m_aInputs[i][m_aCurrentInput[i]].m_PredictionMargin = m_PredictedTime.GetMargin(Now);
-			m_aInputs[i][m_aCurrentInput[i]].m_Time = Now;
+				m_aInputs[i][RingSlot].m_PredictionMargin = m_PredictedTime.GetMargin(Now);
+			m_aInputs[i][RingSlot].m_Time = Now;
+
+			// bestclient-light
+			// Remember the lowest ring slot holding this tick (same tie-break
+			// as the linear fallback search in GetInput()).
+			const int LookupIndex = ((InputTick % INPUT_RING_SIZE) + INPUT_RING_SIZE) % INPUT_RING_SIZE;
+			CInputLookup &Lookup = m_aInputLookup[i][LookupIndex];
+			if(Lookup.m_Tick != InputTick || Lookup.m_Slot < 0 || Lookup.m_Slot >= INPUT_RING_SIZE ||
+				m_aInputs[i][Lookup.m_Slot].m_Tick != InputTick || RingSlot < Lookup.m_Slot)
+			{
+				Lookup.m_Tick = InputTick;
+				Lookup.m_Slot = RingSlot;
+			}
+			// bestclient-light
 
 			// pack it
 			for(int k = 0; k < Size / 4; k++)
@@ -430,19 +455,27 @@ void CClient::SendInput()
 				static const int FlagsOffset = offsetof(CNetObj_PlayerInput, m_PlayerFlags) / sizeof(int);
 				if(k == FlagsOffset && IsSixup())
 				{
-					int PlayerFlags = aSendData[k];
-					Msg.AddInt(PlayerFlags_SixToSeven(PlayerFlags));
+					int PlayerFlags = m_aInputs[i][RingSlot].m_aData[k];
+					Pack.AddInt(PlayerFlags_SixToSeven(PlayerFlags));
 				}
 				else
 				{
-					Msg.AddInt(aSendData[k]);
+					Pack.AddInt(m_aInputs[i][RingSlot].m_aData[k]);
 				}
 			}
 
-			m_aCurrentInput[i]++;
-			m_aCurrentInput[i] %= 200;
+			m_aCurrentInput[i] = (m_aCurrentInput[i] + 1) % INPUT_RING_SIZE;
 
-			SendMsg(i, &Msg, MSGFLAG_FLUSH);
+			if(State() != IClient::STATE_OFFLINE)
+			{
+				CNetChunk Packet;
+				mem_zero(&Packet, sizeof(Packet));
+				Packet.m_ClientId = 0;
+				Packet.m_pData = Pack.Data();
+				Packet.m_DataSize = Pack.Size();
+				Packet.m_Flags = NETSENDFLAG_FLUSH;
+				m_aNetClient[i].Send(&Packet);
+			}
 			// ugly workaround for dummy. we need to send input with dummy to prevent
 			// prediction time resets. but if we do it too often, then it's
 			// impossible to use grenade with frozen dummy that gets hammered...
@@ -457,12 +490,19 @@ const char *CClient::LatestVersion() const
 	return m_aVersionStr;
 }
 
-// TODO: OPT: do this a lot smarter!
 int *CClient::GetInput(int Tick, int IsDummy) const
 {
-	int Best = -1;
 	const int d = IsDummy ^ g_Config.m_ClDummy;
-	for(int i = 0; i < 200; i++)
+
+	// bestclient-light: O(1) exact-tick lookup, linear fallback otherwise.
+	const int LookupIndex = ((Tick % INPUT_RING_SIZE) + INPUT_RING_SIZE) % INPUT_RING_SIZE;
+	const CInputLookup &Lookup = m_aInputLookup[d][LookupIndex];
+	if(Lookup.m_Tick == Tick && Lookup.m_Slot >= 0 && Lookup.m_Slot < INPUT_RING_SIZE &&
+		m_aInputs[d][Lookup.m_Slot].m_Tick == Tick)
+		return (int *)m_aInputs[d][Lookup.m_Slot].m_aData;
+
+	int Best = -1;
+	for(int i = 0; i < INPUT_RING_SIZE; i++)
 	{
 		if(m_aInputs[d][i].m_Tick != -1 && m_aInputs[d][i].m_Tick <= Tick && (Best == -1 || m_aInputs[d][Best].m_Tick < m_aInputs[d][i].m_Tick))
 			Best = i;
@@ -525,10 +565,11 @@ void CClient::SetState(EClientState State)
 void CClient::OnEnterGame(bool Dummy)
 {
 	// reset input
-	for(int i = 0; i < 200; i++)
-	{
+	for(int i = 0; i < INPUT_RING_SIZE; i++)
 		m_aInputs[Dummy][i].m_Tick = -1;
-	}
+	// bestclient-light
+	for(auto &Entry : m_aInputLookup[Dummy])
+		Entry.m_Tick = -1, Entry.m_Slot = 0;
 	m_aCurrentInput[Dummy] = 0;
 
 	// reset snapshots
@@ -538,6 +579,10 @@ void CClient::OnEnterGame(bool Dummy)
 	m_aReceivedSnapshots[Dummy] = 0;
 	m_aSnapshotParts[Dummy] = 0;
 	m_aSnapshotIncomingDataSize[Dummy] = 0;
+	// bestclient-light: reset extended snapshot telemetry for this connection
+	m_aBclNetSnapStats[Dummy].Reset();
+	m_aBclNetSnapStatsPrev[Dummy].Reset();
+	m_aBclNetSnapPrevTime[Dummy] = time_get_nanoseconds();
 	m_SnapCrcErrors = 0;
 	// Also make gameclient aware that snapshots have been purged
 	GameClient()->InvalidateSnapshot();
@@ -554,6 +599,8 @@ void CClient::OnEnterGame(bool Dummy)
 	m_aPredIntraTick[Dummy] = 0.0f;
 	m_aGameTime[Dummy].Init(0);
 	m_PredictedTime.Init(0);
+	// bestclient-light: reset adaptive network margin for this connection
+	m_aNetAdaptive[Dummy].Reset();
 
 	if(!Dummy)
 	{
@@ -2192,17 +2239,31 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 
 			// adjust our prediction time
 			int64_t Target = 0;
-			for(int k = 0; k < 200; k++)
+			// bestclient-light: exact match via lookup, linear fallback
+			int InputSlot = -1;
+			const int LookupIndex = ((InputPredTick % INPUT_RING_SIZE) + INPUT_RING_SIZE) % INPUT_RING_SIZE;
+			const CInputLookup &Lookup = m_aInputLookup[Conn][LookupIndex];
+			if(Lookup.m_Tick == InputPredTick && Lookup.m_Slot >= 0 && Lookup.m_Slot < INPUT_RING_SIZE &&
+				m_aInputs[Conn][Lookup.m_Slot].m_Tick == InputPredTick)
+				InputSlot = Lookup.m_Slot;
+			else
 			{
-				if(m_aInputs[Conn][k].m_Tick == InputPredTick)
+				for(int k = 0; k < INPUT_RING_SIZE; k++)
 				{
-					Target = m_aInputs[Conn][k].m_PredictedTime + (Now - m_aInputs[Conn][k].m_Time);
-					if(g_Config.m_TcSmoothPredictionMargin)
-						Target = Target - (int64_t)((TimeLeft / 1000.0f) * time_freq()) + m_aInputs[Conn][k].m_PredictionMargin;
-					else
-						Target = Target - (int64_t)((TimeLeft / 1000.0f) * time_freq());
-					break;
+					if(m_aInputs[Conn][k].m_Tick == InputPredTick)
+					{
+						InputSlot = k;
+						break;
+					}
 				}
+			}
+			if(InputSlot != -1)
+			{
+				Target = m_aInputs[Conn][InputSlot].m_PredictedTime + (Now - m_aInputs[Conn][InputSlot].m_Time);
+				if(g_Config.m_TcSmoothPredictionMargin)
+					Target = Target - (int64_t)((TimeLeft / 1000.0f) * time_freq()) + m_aInputs[Conn][InputSlot].m_PredictionMargin;
+				else
+					Target = Target - (int64_t)((TimeLeft / 1000.0f) * time_freq());
 			}
 
 			if(Target)
@@ -2263,8 +2324,9 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 				if((NumParts < CSnapshot::MAX_PARTS && m_aSnapshotParts[Conn] == (((uint64_t)(1) << NumParts) - 1)) ||
 					(NumParts == CSnapshot::MAX_PARTS && m_aSnapshotParts[Conn] == std::numeric_limits<uint64_t>::max()))
 				{
-					CSnapshotDeltaBuffer TmpBuffer2;
-					CSnapshotBuffer TmpBuffer3;
+					// bestclient-light: reuse persistent scratch buffers
+					CSnapshotDeltaBuffer &TmpBuffer2 = m_aSnapshotTmpDelta[Conn];
+					CSnapshotBuffer &TmpBuffer3 = m_aSnapshotTmp[Conn];
 
 					// reset snapshotting
 					m_aSnapshotParts[Conn] = 0;
@@ -2340,6 +2402,9 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 							m_SnapCrcErrors--;
 					}
 
+					// bestclient-light: extended snapshot telemetry
+					UpdateBclNetSnapStats(Conn, GameTick, m_aSnapshotIncomingDataSize[Conn], SnapSize, DeltaSize);
+
 					// purge old snapshots
 					int PurgeTick = DeltaTick;
 					if(m_aapSnapshots[Conn][SNAP_PREV] && m_aapSnapshots[Conn][SNAP_PREV]->m_Tick < PurgeTick)
@@ -2350,13 +2415,13 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 
 					// create a verified and unpacked snapshot
 					int AltSnapSize = -1;
-					CSnapshotBuffer AltSnapBuffer;
+					// bestclient-light: persistent scratch buffer
+					CSnapshotBuffer &AltSnapBuffer = m_aSnapshotAlt[Conn];
 
 					if(IsSixup())
 					{
-						CSnapshotBuffer TmpTransSnapBuffer;
-						mem_copy(&TmpTransSnapBuffer, &TmpBuffer3, sizeof(TmpTransSnapBuffer));
-						AltSnapSize = GameClient()->TranslateSnap(&AltSnapBuffer, TmpTransSnapBuffer.AsSnapshot(), Conn, Dummy);
+						// bestclient-light: translate in place, the source is read-only (no 64 KB copy per snapshot)
+						AltSnapSize = GameClient()->TranslateSnap(&AltSnapBuffer, TmpBuffer3.AsSnapshot(), Conn, Dummy);
 					}
 					else
 					{
@@ -2376,7 +2441,8 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 					{
 						GameClient()->ProcessDemoSnapshot(TmpBuffer3.AsSnapshot());
 
-						CSnapshotBuffer SnapSeven;
+						// bestclient-light: persistent scratch buffer
+						CSnapshotBuffer &SnapSeven = m_aSnapshotSnapSeven[Conn];
 						int DemoSnapSize = SnapSize;
 						if(IsSixup())
 						{
@@ -2870,12 +2936,13 @@ void CClient::OnDemoPlayerSnapshot(void *pData, int Size)
 	m_aPrevGameTick[0] = pInfo->m_PreviousTick;
 
 	// create a verified and unpacked snapshot
-	CSnapshotBuffer AltSnapBuffer;
+	// bestclient-light: persistent scratch buffer
+	CSnapshotBuffer &AltSnapBuffer = m_aSnapshotAlt[CONN_MAIN];
 	int AltSnapSize;
 
 	if(IsSixup())
 	{
-		AltSnapSize = GameClient()->TranslateSnap(&AltSnapBuffer, (CSnapshot *)pData, CONN_MAIN, false);
+		AltSnapSize = GameClient()->TranslateSnap(&AltSnapBuffer, (const CSnapshot *)pData, CONN_MAIN, false);
 		if(AltSnapSize < 0)
 		{
 			dbg_msg("sixup", "failed to translate snapshot. error=%d", AltSnapSize);
@@ -3072,16 +3139,7 @@ void CClient::Update()
 				}
 
 				// bestclient-light
-				const bool HasFastInput =
-					(g_Config.m_BclInputs == BC_INPUTS_FAST && g_Config.m_TcFastInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_BEST && g_Config.m_BclBestInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_SAIKO && g_Config.m_BclSaikoInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_DELTA && g_Config.m_BclDeltaInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_F && g_Config.m_BclFInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_CLOUD && g_Config.m_BclCloudInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_LIGHT && g_Config.m_BclLightInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_AZURE && g_Config.m_BclAzureInputAmount > 0) ||
-					(g_Config.m_BclInputs == BC_INPUTS_ANCIENT && g_Config.m_BclAncientInputAmount > 0);
+				const bool HasFastInput = GameClient()->HasFastInput();
 				if(HasFastInput && GameClient()->CheckNewInput())
 				{
 					Repredict = true;
@@ -3254,6 +3312,7 @@ void CClient::Update()
 		m_ReconnectTime = 0;
 	}
 
+	UpdateAdaptiveMargin();
 	m_PredictedTime.UpdateMargin(PredictionMargin() * time_freq() / 1000);
 }
 
@@ -3308,6 +3367,10 @@ void CClient::InitInterfaces()
 
 void CClient::Run()
 {
+	// bestclient-light: 1 ms timer resolution for precise wait deadlines
+#if defined(CONF_FAMILY_WINDOWS)
+	timeBeginPeriod(1);
+#endif
 	m_LocalStartTime = m_GlobalStartTime = time_get();
 	m_aSnapshotParts[0] = 0;
 	m_aSnapshotParts[1] = 0;
@@ -3734,6 +3797,11 @@ void CClient::Run()
 
 	// shutdown text render while graphics are still available
 	m_pTextRender->Shutdown();
+
+	// bestclient-light: restore timer resolution
+#if defined(CONF_FAMILY_WINDOWS)
+	timeEndPeriod(1);
+#endif
 }
 
 bool CClient::InitNetworkClient(char *pError, size_t ErrorSize)
@@ -3877,6 +3945,110 @@ void CClient::Con_Ping(IConsole::IResult *pResult, void *pUserData)
 	CMsgPacker Msg(NETMSG_PING, true);
 	pSelf->SendMsg(CONN_MAIN, &Msg, MSGFLAG_FLUSH);
 	pSelf->m_PingStartTime = time_get();
+}
+
+// bestclient-light
+void CClient::UpdateBclNetSnapStats(int Conn, int GameTick, int CompBytes, int RawBytes, int DeltaBytes)
+{
+	CBclNetSnapStats &Stats = m_aBclNetSnapStats[Conn];
+	Stats.m_NumSnaps++;
+	Stats.m_CompBytes += CompBytes;
+	Stats.m_RawBytes += RawBytes;
+	Stats.m_DeltaBytes += DeltaBytes;
+
+	const int TickSpeed = std::max(1, GameTickSpeed());
+	const int Diff = Stats.m_LastTick >= 0 ? GameTick - Stats.m_LastTick : 0;
+	if(Stats.m_LastTick >= 0)
+	{
+		// ignore large jumps after pauses/reconnects
+		// servers snapshot every 2nd tick by default (sv_high_bandwidth off):
+		// count missed 2-tick snapshots beyond that regular cadence
+		if(Diff > 2 && Diff <= 2 * TickSpeed)
+			Stats.m_SkippedSnaps += (uint64_t)((Diff - 1) / 2);
+	}
+	Stats.m_LastTick = GameTick;
+
+	const int64_t NowUs = std::chrono::duration_cast<std::chrono::microseconds>(time_get_nanoseconds()).count();
+	if(Stats.m_LastTimeUs != 0)
+	{
+		const int64_t DiffUs = NowUs - Stats.m_LastTimeUs;
+		if(DiffUs >= 0 && DiffUs <= 1000000)
+		{
+			Stats.m_IntervalSumUs += (uint64_t)DiffUs;
+			Stats.m_IntervalCount++;
+			// late when arrival took >1.5x the game time between the two snapshots
+			if(Diff > 0)
+			{
+				const int64_t ExpectedUs = (int64_t)Diff * 1000000 / TickSpeed;
+				if(DiffUs * 2 > ExpectedUs * 3)
+					Stats.m_LateArrivals++;
+			}
+		}
+	}
+	Stats.m_LastTimeUs = NowUs;
+}
+
+void CClient::Con_BclNetStats(IConsole::IResult *pResult, void *pUserData)
+{
+	CClient *pSelf = (CClient *)pUserData;
+	NETSTATS Cur = {};
+	net_stats(&Cur);
+	const auto Now = time_get_nanoseconds();
+	const double Secs = pSelf->m_BclNetStatsTime.count() != 0 ? std::chrono::duration<double>(Now - pSelf->m_BclNetStatsTime).count() : 0.0;
+	char aBuf[256];
+	const uint64_t SentPackets = Cur.sent_packets - pSelf->m_BclNetStatsPrev.sent_packets;
+	const uint64_t SentBytes = Cur.sent_bytes - pSelf->m_BclNetStatsPrev.sent_bytes;
+	const uint64_t RecvPackets = Cur.recv_packets - pSelf->m_BclNetStatsPrev.recv_packets;
+	const uint64_t RecvBytes = Cur.recv_bytes - pSelf->m_BclNetStatsPrev.recv_bytes;
+	const uint64_t Resends = pSelf->m_aNetClient[g_Config.m_ClDummy].ResendCount();
+	const uint64_t NewResends = Resends >= pSelf->m_BclNetStatsPrevResends ? Resends - pSelf->m_BclNetStatsPrevResends : Resends;
+	const uint64_t Dropped = pSelf->m_aNetClient[g_Config.m_ClDummy].ResendDropCount();
+	const uint64_t NewDropped = Dropped >= pSelf->m_BclNetStatsPrevDropped ? Dropped - pSelf->m_BclNetStatsPrevDropped : Dropped;
+	const int Ping = pSelf->m_aNetAdaptive[g_Config.m_ClDummy].m_LastPing;
+	if(Secs > 0.001)
+		str_format(aBuf, sizeof(aBuf), "send=%" PRIu64 " pkt/s %" PRIu64 " B/s | recv=%" PRIu64 " pkt/s %" PRIu64 " B/s | resend=%" PRIu64 " pkt/s | dropped=%" PRIu64 " pkt/s | ping=%d ms | prediction_margin=%d ms%s", (uint64_t)(SentPackets / Secs), (uint64_t)(SentBytes / Secs), (uint64_t)(RecvPackets / Secs), (uint64_t)(RecvBytes / Secs), (uint64_t)(NewResends / Secs), (uint64_t)(NewDropped / Secs), Ping, pSelf->PredictionMargin(), g_Config.m_BclNetAdaptiveMargin ? " (adaptive)" : "");
+	else
+		str_format(aBuf, sizeof(aBuf), "total send=%" PRIu64 " pkt %" PRIu64 " B | recv=%" PRIu64 " pkt %" PRIu64 " B | resend=%" PRIu64 " pkt | dropped=%" PRIu64 " pkt | ping=%d ms | prediction_margin=%d ms%s", Cur.sent_packets, Cur.sent_bytes, Cur.recv_packets, Cur.recv_bytes, Resends, Dropped, Ping, pSelf->PredictionMargin(), g_Config.m_BclNetAdaptiveMargin ? " (adaptive)" : "");
+	pSelf->m_pConsole->Print(IConsole::OUTPUT_LEVEL_STANDARD, "netstats", aBuf);
+	pSelf->m_BclNetStatsPrev = Cur;
+	pSelf->m_BclNetStatsTime = Now;
+	pSelf->m_BclNetStatsPrevResends = Resends;
+	pSelf->m_BclNetStatsPrevDropped = Dropped;
+	const bool Verbose = pResult->NumArguments() > 0 && pResult->GetInteger(0) != 0;
+	for(int ConnIdx = 0; ConnIdx < NUM_DUMMIES; ConnIdx++)
+	{
+		const CBclNetSnapStats &CurSnap = pSelf->m_aBclNetSnapStats[ConnIdx];
+		const CBclNetSnapStats &PrevSnap = pSelf->m_aBclNetSnapStatsPrev[ConnIdx];
+		const double SnapSecs = pSelf->m_aBclNetSnapPrevTime[ConnIdx].count() != 0 ? std::chrono::duration<double>(Now - pSelf->m_aBclNetSnapPrevTime[ConnIdx]).count() : 0.0;
+		if(Verbose)
+		{
+			const uint64_t Snaps = CurSnap.m_NumSnaps - PrevSnap.m_NumSnaps;
+			const uint64_t CompBytes = CurSnap.m_CompBytes - PrevSnap.m_CompBytes;
+			const uint64_t DeltaBytes = CurSnap.m_DeltaBytes - PrevSnap.m_DeltaBytes;
+			const uint64_t RawBytes = CurSnap.m_RawBytes - PrevSnap.m_RawBytes;
+			const uint64_t Skipped = CurSnap.m_SkippedSnaps - PrevSnap.m_SkippedSnaps;
+			const uint64_t Late = CurSnap.m_LateArrivals - PrevSnap.m_LateArrivals;
+			const uint64_t Intervals = CurSnap.m_IntervalCount - PrevSnap.m_IntervalCount;
+			const uint64_t IntervalSumUs = CurSnap.m_IntervalSumUs - PrevSnap.m_IntervalSumUs;
+			const char *pName = ConnIdx == CONN_MAIN ? "main" : "dummy";
+			if(SnapSecs > 0.001)
+				str_format(aBuf, sizeof(aBuf), "snap %s: %.1f/s | comp=%.0f B delta=%.0f B snap=%.0f B ratio=%.2fx | skipped=%" PRIu64 " late=%" PRIu64 " | interval=%.1f ms",
+					pName, Snaps / SnapSecs,
+					Snaps ? (double)CompBytes / Snaps : 0.0,
+					Snaps ? (double)DeltaBytes / Snaps : 0.0,
+					Snaps ? (double)RawBytes / Snaps : 0.0,
+					DeltaBytes ? (double)CompBytes / DeltaBytes : 0.0,
+					Skipped, Late,
+					Intervals ? (double)IntervalSumUs / Intervals / 1000.0 : 0.0);
+			else
+				str_format(aBuf, sizeof(aBuf), "total snap %s: %" PRIu64 " | comp=%" PRIu64 " B delta=%" PRIu64 " B snap=%" PRIu64 " B | skipped=%" PRIu64 " late=%" PRIu64 " | interval=%.1f ms",
+					pName, CurSnap.m_NumSnaps, CurSnap.m_CompBytes, CurSnap.m_DeltaBytes, CurSnap.m_RawBytes, CurSnap.m_SkippedSnaps, CurSnap.m_LateArrivals,
+					CurSnap.m_IntervalCount ? (double)CurSnap.m_IntervalSumUs / CurSnap.m_IntervalCount / 1000.0 : 0.0);
+			pSelf->m_pConsole->Print(IConsole::OUTPUT_LEVEL_STANDARD, "netstats", aBuf);
+		}
+		pSelf->m_aBclNetSnapStatsPrev[ConnIdx] = CurSnap;
+		pSelf->m_aBclNetSnapPrevTime[ConnIdx] = Now;
+	}
 }
 
 void CClient::ConNetReset(IConsole::IResult *pResult, void *pUserData)
@@ -4820,6 +4992,8 @@ void CClient::RegisterCommands()
 	m_pConsole->Register("connect", "r[host|ip]", CFGFLAG_CLIENT, Con_Connect, this, "Connect to the specified host/ip");
 	m_pConsole->Register("disconnect", "", CFGFLAG_CLIENT, Con_Disconnect, this, "Disconnect from the server");
 	m_pConsole->Register("ping", "", CFGFLAG_CLIENT, Con_Ping, this, "Ping the current server");
+	// bestclient-light
+	m_pConsole->Register("bcl_net_stats", "?i[verbose]", CFGFLAG_CLIENT, Con_BclNetStats, this, "Print network traffic since the previous call (1 = extended snapshot stats)");
 	m_pConsole->Register("screenshot", "", CFGFLAG_CLIENT | CFGFLAG_STORE, Con_Screenshot, this, "Take a screenshot");
 	m_pConsole->Register("net_reset", "", CFGFLAG_CLIENT, ConNetReset, this, "Rebinds the client's listening address and port");
 
@@ -5674,7 +5848,87 @@ int CClient::MaxLatencyTicks() const
 
 int CClient::PredictionMargin() const
 {
-	return m_ServerCapabilities.m_SyncWeaponInput ? g_Config.m_ClPredictionMargin : 10;
+	const int Base = m_ServerCapabilities.m_SyncWeaponInput ? g_Config.m_ClPredictionMargin : 10;
+	// bestclient-light: adaptive network margin (opt-in, default off = unchanged)
+	const CNetAdaptiveMarginState &Adaptive = m_aNetAdaptive[g_Config.m_ClDummy];
+	if(g_Config.m_BclNetAdaptiveMargin && Adaptive.m_Margin >= 0)
+		return std::clamp(Adaptive.m_Margin, 9, 300);
+	return Base;
+}
+
+// bestclient-light: adapt the prediction margin of the active connection to
+// server-reported latency, its jitter and the resend rate. Only active when
+// bcl_net_adaptive_margin is set. The margin is kept in a small dead band so
+// it does not oscillate around a step boundary.
+void CClient::UpdateAdaptiveMargin()
+{
+	if(!g_Config.m_BclNetAdaptiveMargin || State() != IClient::STATE_ONLINE)
+	{
+		for(auto &Adaptive : m_aNetAdaptive)
+			Adaptive.Reset();
+		return;
+	}
+
+	const int Conn = g_Config.m_ClDummy;
+	CNetAdaptiveMarginState &Adaptive = m_aNetAdaptive[Conn];
+	const std::chrono::nanoseconds Now = time_get_nanoseconds();
+	constexpr std::chrono::nanoseconds Sec = std::chrono::seconds(1);
+	constexpr std::chrono::nanoseconds AdjustInterval = std::chrono::milliseconds(500);
+	constexpr int MinMargin = 9;
+	constexpr int MaxMargin = 300;
+	constexpr int Hysteresis = 2;
+
+	const uint64_t Resends = m_aNetClient[Conn].ResendCount();
+	if(Adaptive.m_LastResendWindow.count() == 0 || Resends < Adaptive.m_PrevResends)
+	{
+		Adaptive.m_PrevResends = Resends;
+		Adaptive.m_ResendCount = 0.0f;
+		Adaptive.m_LastResendWindow = Now;
+	}
+	else
+	{
+		Adaptive.m_ResendCount += (float)(Resends - Adaptive.m_PrevResends);
+		Adaptive.m_PrevResends = Resends;
+	}
+	if(Now - Adaptive.m_LastResendWindow >= Sec)
+	{
+		const float Seconds = std::chrono::duration<float>(Now - Adaptive.m_LastResendWindow).count();
+		const float Rate = Seconds > 0.0f ? Adaptive.m_ResendCount / Seconds : 0.0f;
+		Adaptive.m_ResendRate = Adaptive.m_ResendRate * 0.5f + Rate * 0.5f;
+		Adaptive.m_ResendCount = 0.0f;
+		Adaptive.m_LastResendWindow = Now;
+	}
+
+	const int Ping = GameClient()->LocalLatency();
+	if(Ping >= 0)
+	{
+		if(Adaptive.m_LastPing >= 0)
+		{
+			const int Diff = Ping >= Adaptive.m_LastPing ? Ping - Adaptive.m_LastPing : Adaptive.m_LastPing - Ping;
+			Adaptive.m_Jitter = Adaptive.m_Jitter * 0.8f + (float)Diff * 0.2f;
+		}
+		Adaptive.m_LastPing = Ping;
+	}
+
+	if(Adaptive.m_LastAdjust.count() == 0)
+		Adaptive.m_LastAdjust = Now;
+
+	if(Now - Adaptive.m_LastAdjust >= AdjustInterval)
+	{
+		Adaptive.m_LastAdjust = Now;
+
+		const int EffectivePing = Ping >= 0 ? Ping : (Adaptive.m_LastPing >= 0 ? Adaptive.m_LastPing : 0);
+		const int PingMargin = EffectivePing / 4;
+		const int JitterMargin = (int)(Adaptive.m_Jitter * 0.75f);
+		const int ResendMargin = (int)std::min(Adaptive.m_ResendRate * 2.0f, 30.0f);
+		int Target = std::max(MinMargin, PingMargin) + JitterMargin + ResendMargin;
+		Target = std::clamp(Target, MinMargin, MaxMargin);
+
+		if(Adaptive.m_Margin < 0 || Target > Adaptive.m_Margin + Hysteresis)
+			Adaptive.m_Margin = Target; // rise immediately
+		else if(Target < Adaptive.m_Margin - Hysteresis)
+			Adaptive.m_Margin = std::max(Target, Adaptive.m_Margin - 1); // fall slowly
+	}
 }
 
 int CClient::UdpConnectivity(int NetType)

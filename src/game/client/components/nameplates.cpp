@@ -997,6 +997,8 @@ class CNamePlates::CNamePlatesData
 {
 public:
 	CNamePlate m_aNamePlates[MAX_CLIENTS];
+	// bestclient-light: reuse preview nameplates instead of rebuilding parts every frame
+	CNamePlate m_aPreviewNamePlates[2];
 	int m_aLastUpdateTick[MAX_CLIENTS];
 	float m_aLastAlpha[MAX_CLIENTS];
 	int m_InitedThisFrame = 0;
@@ -1319,7 +1321,9 @@ void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
 	Data.m_FontSizeTeeCoords = FontSize;
 	// bestclient-light
 
-	CNamePlate NamePlate(*GameClient(), Data);
+	// bestclient-light: persistent preview nameplate (no per-frame allocations)
+	CNamePlate &NamePlate = m_pData->m_aPreviewNamePlates[Dummy == 0 ? 0 : 1];
+	NamePlate.Update(*GameClient(), Data);
 	Position.y += NamePlate.Size().y / 2.0f;
 	Position.y += (float)g_Config.m_ClNamePlatesOffset / 2.0f;
 	// tee looking towards cursor, and it is happy when you touch it
@@ -1337,6 +1341,8 @@ void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
 void CNamePlates::ResetNamePlates()
 {
 	for(CNamePlate &NamePlate : m_pData->m_aNamePlates)
+		NamePlate.Reset(*GameClient());
+	for(CNamePlate &NamePlate : m_pData->m_aPreviewNamePlates)
 		NamePlate.Reset(*GameClient());
 	m_pData->ResetState();
 }

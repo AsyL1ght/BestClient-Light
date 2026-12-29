@@ -73,6 +73,7 @@ enum
 	BC_INPUTS_LIGHT,
 	BC_INPUTS_AZURE,
 	BC_INPUTS_ANCIENT,
+	BC_INPUTS_ATOM,
 };
 // bestclient-light
 

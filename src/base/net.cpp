@@ -37,6 +37,10 @@
 #include <windows.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
+// bestclient-light: from mswsock.h, which cannot be included before winsock2.h
+#ifndef SIO_UDP_CONNRESET
+#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+#endif
 #else
 #error NOT IMPLEMENTED
 #endif
@@ -910,6 +914,32 @@ static int priv_net_create_socket(int domain, int type, const NETADDR *bindaddr)
 	return sock;
 }
 
+// bestclient-light: ask the kernel for larger UDP socket buffers so bursts of
+// snapshots/input are less likely to be dropped during frame-time spikes.
+// Best-effort: failures (e.g. capped platforms) are silently ignored.
+static void net_udp_tune_buffers(int Socket)
+{
+	static const int s_aBufferSizes[] = {1 << 20, 512 << 10, 256 << 10, 128 << 10, 64 << 10};
+	for(const int Size : s_aBufferSizes)
+	{
+		if(setsockopt(Socket, SOL_SOCKET, SO_RCVBUF, (const char *)&Size, sizeof(Size)) == 0)
+			break;
+	}
+	for(const int Size : s_aBufferSizes)
+	{
+		if(setsockopt(Socket, SOL_SOCKET, SO_SNDBUF, (const char *)&Size, sizeof(Size)) == 0)
+			break;
+	}
+#if defined(CONF_FAMILY_WINDOWS)
+	// bestclient-light: don't report ICMP port unreachable as WSAECONNRESET
+	// on UDP sockets (avoids spurious recvfrom errors when a server restarts).
+	// Best-effort, the socket is usable either way.
+	BOOL NewBehavior = FALSE;
+	DWORD BytesReturned = 0;
+	WSAIoctl(Socket, SIO_UDP_CONNRESET, &NewBehavior, sizeof(NewBehavior), nullptr, 0, &BytesReturned, nullptr, nullptr);
+#endif
+}
+
 NETSOCKET net_udp_create(NETADDR bindaddr)
 {
 	NETSOCKET sock = (NETSOCKET_INTERNAL *)malloc(sizeof(*sock));
@@ -933,6 +963,9 @@ NETSOCKET net_udp_create(NETADDR bindaddr)
 					log_error("net", "Setting SO_BROADCAST on IPv4 failed (%s)", net_error_message().c_str());
 				}
 			}
+
+			// bestclient-light: larger socket buffers
+			net_udp_tune_buffers(socket);
 
 			// Set DSCP/TOS
 			{
@@ -977,6 +1010,9 @@ NETSOCKET net_udp_create(NETADDR bindaddr)
 					log_error("net", "Setting SO_BROADCAST on IPv6 failed (%s)", net_error_message().c_str());
 				}
 			}
+
+			// bestclient-light: larger socket buffers
+			net_udp_tune_buffers(socket);
 
 			// Set DSCP/TOS
 			// TODO: setting IP_TOS on ipv6 with setsockopt is not supported on Windows, see https://github.com/ddnet/ddnet/issues/7605
